@@ -1,6 +1,6 @@
 # Conhecendo Jesus — regras do projeto
 
-- Leia o README.md (o que existe hoje) e o SPEC.md (para onde o produto vai) antes de qualquer tarefa.
+- Leia o CONTINUAR.md (estado atual e próximas tarefas), o README.md (o que existe hoje) e o SPEC.md (para onde o produto vai) antes de qualquer tarefa.
 - A interface é em português do Brasil, com tom pastoral, gentil e sem culpa (por exemplo: "Recomece de onde parou").
 - Todo conteúdo bíblico e doutrinário vem de `web/data/content.json`. Nunca escreva esse tipo de texto no código.
 - Não edite `content.json` à mão: ele é gerado por `conteudo/export_json.py`, que é a fonte única do livro e do app.
