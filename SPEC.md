@@ -5,7 +5,7 @@ Versão do documento: 1.0, de 18/12/2026
 Conteúdo de origem: livro "Conhecendo Jesus: 52 semanas a dois", 2ª edição (PDF de 822 páginas)
 Protótipo de referência: `prototipo/index.html`, que lê `prototipo/data/content.json` e `prototipo/img/*.webp`
 
-> **Estado atual (20/12/2026):** a versão web com login por usuário e senha já está implementada neste repositório: `server/` (Node, Express e SQLite) e `web/`. As leituras, os encontros, as anotações e a etapa em andamento ficam salvos na conta de cada pessoa. Detalhes na seção 22. As fases abaixo continuam válidas para a versão nativa (Expo). A camada de contas da seção 6.2 pode reaproveitar a API atual em vez do Supabase.
+> **Estado atual (20/12/2026):** a versão web com login por usuário e senha já está implementada neste repositório: `server/` (Node, Express e Postgres no Supabase, publicado na Vercel) e `web/`. As leituras, os encontros, as anotações e a etapa em andamento ficam salvos na conta de cada pessoa. Detalhes na seção 22. As fases abaixo continuam válidas para a versão nativa (Expo). A camada de contas da seção 6.2 pode reaproveitar a API atual em vez do Supabase.
 
 ---
 
@@ -625,7 +625,7 @@ conhecendo-jesus/
 
 ## 22. Implementado: versão web com login (v1.0-web)
 
-**Decisão:** antes da versão nativa, foi publicada uma versão web com **conta própria**: usuário e senha, servidor Node + Express + SQLite. Ela atende ao pedido de que cada pessoa entre com seu usuário e senha e tenha as etapas salvas. Ela também serve de backend para o app Expo no futuro.
+**Decisão:** antes da versão nativa, foi publicada uma versão web com **conta própria**: usuário e senha, servidor Node + Express + Postgres (Supabase), publicado na Vercel. Ela atende ao pedido de que cada pessoa entre com seu usuário e senha e tenha as etapas salvas. Ela também serve de backend para o app Expo no futuro.
 
 | Item | Onde | Observação |
 |---|---|---|

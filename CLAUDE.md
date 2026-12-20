@@ -15,6 +15,7 @@
   - teste em `tests/`, incluindo o teste de isolamento entre usuários.
 - Senhas usam apenas `hashPassword` e `verifyPassword` (scrypt). Nunca devolva `pass` em respostas.
 - Mudanças no banco entram como uma nova migração no fim do array `MIGRATIONS` em `server/db.js`. Nunca altere uma migração existente.
+- O banco é Postgres: Supabase em produção (Vercel) e PGlite nos testes e no `npm start` local. Todo SQL usa o esquema `cj.` e parâmetros `$1, $2…` (nunca concatene valores). Na Vercel não há disco nem memória entre pedidos: o que precisa durar vai para o banco.
 - Antes de cada commit, `npm test` precisa passar.
 - Datas: use datas locais. Nunca use `toISOString` para obter o dia de "hoje".
 - Acessibilidade: áreas de toque com pelo menos 44 px, rótulos em todos os campos e foco visível.

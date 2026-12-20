@@ -18,8 +18,9 @@
   },
   "homepage": "https://github.com/ti-mediex/leitura-biblica-#readme",
   "dependencies": {
-    "better-sqlite3": "^13.2.0",
-    "express": "^5.3.0"
+    "@electric-sql/pglite": "^0.6.3",
+    "express": "^5.3.0",
+    "pg": "^8.23.1"
   },
   "private": true,
   "engines": {

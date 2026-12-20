@@ -44,11 +44,12 @@ Ainda não existe: recuperação de senha, pareamento da dupla, data de início 
 
 ```bash
 npm install
-npm start                 # http://localhost:3000  (banco em var/leitura.db)
+npm start                 # http://localhost:3000  (banco PGlite em var/pgdata)
 npm test                  # 16 testes da API
-PORT=3999 DB_PATH=/tmp/t.db npm start   # banco descartável para testes manuais
+PORT=3999 DB_PATH=/tmp/t npm start      # banco descartável para testes manuais
+TEST_DATABASE_URL=postgres://... npm test   # testes contra um Postgres de verdade (banco vazio)
 ```
-Requisito: Node 20 ou mais recente. `better-sqlite3` é um módulo nativo; se trocar a versão do Node, rode `npm rebuild`.
+Requisito: Node 20 ou mais recente. Não é preciso instalar banco: sem `DATABASE_URL`, o app usa o PGlite (Postgres embutido).
 
 ## 4. Mapa do código
 
@@ -56,8 +57,12 @@ Requisito: Node 20 ou mais recente. `better-sqlite3` é um módulo nativo; se tr
 |---|---|
 | `server/app.js` | `createApp(opts)`: rotas `/api/*`, cabeçalhos de segurança, arquivos estáticos de `web/`. Testável com `dbPath: ':memory:'`. |
 | `server/security.js` | `hashPassword` e `verifyPassword` (scrypt), tokens, regex das chaves (`NOTE_KEY_RE`, `validCheckKey`), `LIMITS`, `RateLimiter`. |
-| `server/db.js` | Abre o SQLite (WAL, foreign keys) e aplica as `MIGRATIONS` em sequência (`user_version`). |
-| `server/index.js` | Sobe o servidor (variáveis `PORT`, `DB_PATH`, `NODE_ENV`, `TRUST_PROXY`). |
+| `server/db.js` | Abre o Postgres (`DATABASE_URL`, Supabase) ou o PGlite e aplica as `MIGRATIONS` em sequência (tabela `cj.schema_migrations`, com trava para várias instâncias). Tudo fica no esquema `cj`. |
+| `server/ratelimit.js` | Limite de tentativas guardado no banco (vale entre instâncias da Vercel); a chave é só um hash. |
+| `server/headers.js` | Cabeçalhos de segurança, repetidos no `vercel.json` (um teste confere). |
+| `server/index.js` | Sobe o servidor fora da Vercel (variáveis `PORT`, `DATABASE_URL`, `DB_PATH`, `NODE_ENV`, `TRUST_PROXY`). |
+| `api/index.js` | Função da Vercel: o mesmo `createApp`, sem servir arquivos (eles vêm da CDN) e exigindo `DATABASE_URL`. |
+| `vercel.json` | Publica só `web/` na CDN e manda `/api/*` para a função. |
 | `web/index.html` | Estrutura e CSS: tokens de cor, tema escuro e layout para celular e desktop. |
 | `web/app.js` | Todo o front-end, sem frameworks e sem etapa de build. Seções: conta e sincronização (`api`, `queue`, `flush`, `startSession`, `showAuth`, `logout`); views (`viewHoje`, `viewEstudo`, `viewDia`, `viewEncontro`, `viewNotas`, `viewNT`, `APX`, `viewAjustes`); busca; roteador (`go`, `back`, `render`, `rememberRoute`); eventos (`act`, toque, `input`/`change`/`submit`); carregamento. |
 | `web/data/content.json` | Conteúdo das 52 semanas (2,5 MB). **Gerado**: não edite à mão. Schema na seção 5.3 do SPEC. |
@@ -73,7 +78,7 @@ Requisito: Node 20 ou mais recente. `better-sqlite3` é um módulo nativo; se tr
 3. **CSP:** nada de `<script>` inline nem `onclick=`. Estilos inline em atributos são permitidos (`'unsafe-inline'` em `style-src`).
 4. **`{'__proto__': 'x'}` em JavaScript não cria uma chave.** Para testar chaves maliciosas, envie o JSON cru como string (veja o teste "rejeita chaves e valores inválidos").
 5. **Datas:** o plano usa `meta.start` (2026-12-18) para todos os usuários, e "hoje" é calculado com a data local. Nunca use `toISOString()` para obter o dia de hoje.
-6. **Hospedagem:** o SQLite precisa de disco persistente. Na Vercel (serverless) os dados seriam perdidos; use Render, Railway, Fly ou uma VPS com volume.
+6. **Hospedagem:** produção na Vercel com o Postgres do Supabase (veja o README). A função não tem disco nem memória entre pedidos: nada de `setInterval`, cache ou limite em memória; o que precisa durar vai para o banco. O Postgres não aceita o caractere nulo (`\u0000`) em texto: o servidor o remove antes de salvar.
 7. **O artifact no claude.ai** (protótipo antigo) não consegue chamar o servidor, porque a CSP de lá bloqueia `fetch` para outros endereços. O login só funciona com o servidor deste repositório rodando.
 
 ## 6. Próximas tarefas (em ordem sugerida), com prompts prontos
@@ -113,7 +118,7 @@ Nas semanas 15 e 16, mostre um aviso discreto se a data de início não for 18/1
 **Aceite:** um usuário que começa em outra sexta vê o dia 1 nessa data; os testes cobrem a validação da sexta-feira.
 
 ### A4: Dupla (casal ou discipulado)
-**Prompt:** "Implemente o pareamento da seção 3 (v1.1) e 6.2 do SPEC, usando SQLite em vez de Supabase:
+**Prompt:** "Implemente o pareamento da seção 3 (v1.1) e 6.2 do SPEC, no Postgres deste servidor (novas migrações em `server/db.js`, esquema `cj`), sem usar o Supabase Auth:
 - tabelas `pairs` e `pair_members` (máximo de 2 membros);
 - código de convite de 6 caracteres válido por 48 h;
 - `POST /api/pairs` cria a dupla; `POST /api/pairs/join {code}` entra nela; `DELETE /api/pairs/me` sai dela;
@@ -130,9 +135,8 @@ Tela 'Dupla' em Mais. Testes: um terceiro membro é recusado; quem não é membr
 
 **Aceite:** depois da primeira visita, com o modo avião ligado, o app abre e mostra a cópia local; o Lighthouse aprova a PWA como instalável.
 
-### A6: Hospedagem
-**Prompt:** "Prepare o deploy no Render: crie `render.yaml` com um web service Node, um Disk de 1 GB montado em `/data`, `DB_PATH=/data/leitura.db`, `NODE_ENV=production`, `TRUST_PROXY=1` e health check em `/api/health`. Documente no README os passos e o backup diário do arquivo `.db` (por exemplo, `sqlite3 .backup` num cron)."
-Peça a confirmação do usuário antes de criar qualquer recurso pago.
+### A6: Hospedagem (feito: Vercel + Supabase)
+Publicado em https://conhecendo-jesus.vercel.app (veja o README). Pendências: backup periódico do Supabase (o plano Pro já faz backup diário) e, se houver domínio próprio, ligá-lo ao projeto na Vercel.
 
 ### A7: Lembretes
 **Prompt:** "Implemente lembretes locais pela Notification API (para a PWA), com o horário de leitura diária e o lembrete de encontro na sexta salvos em `settings`. Se o navegador não suportar notificações, explique de forma simples."

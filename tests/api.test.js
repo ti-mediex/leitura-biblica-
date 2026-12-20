@@ -6,12 +6,17 @@ const { createApp } = require('../server/app');
 
 let server, base, app;
 
+// Banco: PGlite (Postgres embutido) em memória, com as mesmas migrações do Supabase.
+// Para testar contra um Postgres de verdade, defina TEST_DATABASE_URL (banco vazio e descartável).
 before(async () => {
-  app = createApp({ dbPath: ':memory:', loginMax: 5, registerMax: 100 });
+  app = createApp({ databaseUrl: process.env.TEST_DATABASE_URL, loginMax: 5, registerMax: 100 });
+  await app.locals.ready();
   await new Promise((r) => { server = app.listen(0, r); });
   base = `http://127.0.0.1:${server.address().port}`;
 });
-after(() => { server.close(); app.locals.close(); });
+after(async () => { await new Promise((r) => server.close(r)); await app.locals.close(); });
+
+const count = async (sql) => (await app.locals.db.query(sql)).rows[0].n;
 
 // Cliente simples que guarda o cookie de sessão, como um navegador.
 function client() {
@@ -184,15 +189,15 @@ test('apagar conta exige senha e remove todos os dados', async () => {
   assert.equal((await c('DELETE', '/api/account', { password: 'errada-123' })).status, 401);
   assert.equal((await c('DELETE', '/api/account', { password: 'senha-apagar-1' })).status, 200);
   assert.equal((await c('GET', '/api/me')).status, 401);
-  const db = app.locals.db;
-  assert.equal(db.prepare("SELECT COUNT(*) n FROM users WHERE username='apagar'").get().n, 0);
-  assert.equal(db.prepare('SELECT COUNT(*) n FROM notes n LEFT JOIN users u ON u.id=n.user_id WHERE u.id IS NULL').get().n, 0);
-  assert.equal(db.prepare('SELECT COUNT(*) n FROM progress p LEFT JOIN users u ON u.id=p.user_id WHERE u.id IS NULL').get().n, 0);
+  assert.equal(await count("SELECT COUNT(*) n FROM cj.users WHERE username='apagar'"), 0);
+  assert.equal(await count('SELECT COUNT(*) n FROM cj.notes n LEFT JOIN cj.users u ON u.id=n.user_id WHERE u.id IS NULL'), 0);
+  assert.equal(await count('SELECT COUNT(*) n FROM cj.progress p LEFT JOIN cj.users u ON u.id=p.user_id WHERE u.id IS NULL'), 0);
+  assert.equal(await count('SELECT COUNT(*) n FROM cj.sessions s LEFT JOIN cj.users u ON u.id=s.user_id WHERE u.id IS NULL'), 0);
 });
 
 test('senhas são guardadas com hash (scrypt), nunca em texto', async () => {
   await newUser('hash', 'minha-senha-secreta');
-  const row = app.locals.db.prepare("SELECT pass FROM users WHERE username='hash'").get();
+  const row = (await app.locals.db.query("SELECT pass FROM cj.users WHERE username='hash'")).rows[0];
   assert.match(row.pass, /^scrypt\$/);
   assert.ok(!row.pass.includes('minha-senha-secreta'));
 });
@@ -214,4 +219,55 @@ test('serve o app com cabeçalhos de segurança', async () => {
   assert.equal(j.status, 200);
   const content = await j.json();
   assert.equal(content.weeks.length, 52);
+});
+
+test('o limite de tentativas fica no banco só como hash, sem IP nem usuário', async () => {
+  const c = client();
+  await c('POST', '/api/auth/login', { username: 'rastro-unico', password: 'errada-123' });
+  const { rows } = await app.locals.db.query('SELECT key FROM cj.rate_limits');
+  assert.ok(rows.length > 0);
+  for (const r of rows) {
+    assert.match(r.key, /^[0-9a-f]{64}$/);
+    assert.ok(!r.key.includes('rastro-unico'));
+  }
+});
+
+test('anotação com caractere nulo é salva sem ele (o Postgres não aceita esse caractere)', async () => {
+  const c = await newUser('nulo');
+  const r = await c('PATCH', '/api/state', { notes: { s1_notas_0: 'antes\u0000depois' }, profile: { name: 'Nome\u0000' } });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  const st = (await c('GET', '/api/state')).data;
+  assert.equal(st.notes.s1_notas_0, 'antesdepois');
+  assert.equal(st.profile.name, 'Nome');
+});
+
+test('health/db confirma a conexão com o banco', async () => {
+  const r = await fetch(base + '/api/health/db');
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { ok: true });
+});
+
+test('sem DATABASE_URL, a versão da Vercel recusa abrir (não perde dados em silêncio)', async () => {
+  const vapp = createApp({ requireDatabase: true, serveStatic: false });
+  const s = await new Promise((r) => { const x = vapp.listen(0, () => r(x)); });
+  const url = `http://127.0.0.1:${s.address().port}`;
+  try {
+    assert.equal((await fetch(url + '/api/health')).status, 200, 'o health simples não depende do banco');
+    const r = await fetch(url + '/api/me');
+    assert.equal(r.status, 503);
+    assert.match((await r.json()).error, /sem conexão com o banco/);
+    assert.equal((await fetch(url + '/')).status, 404, 'na Vercel os arquivos vêm da CDN');
+  } finally {
+    await new Promise((r) => s.close(r));
+  }
+});
+
+test('o vercel.json tem os mesmos cabeçalhos de segurança do servidor', () => {
+  const { SECURITY_HEADERS, HSTS } = require('../server/headers');
+  const cfg = require('../vercel.json');
+  const all = cfg.headers.find((h) => h.source === '/(.*)').headers;
+  const got = Object.fromEntries(all.map((h) => [h.key, h.value]));
+  assert.deepEqual(got, { ...SECURITY_HEADERS, 'Strict-Transport-Security': HSTS });
+  assert.equal(cfg.outputDirectory, 'web', 'só a pasta web/ é publicada na CDN');
+  assert.deepEqual(cfg.rewrites, [{ source: '/api/:path*', destination: '/api' }]);
 });

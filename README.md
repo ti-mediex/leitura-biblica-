@@ -27,7 +27,9 @@ npm test             # testes automatizados da API
 | Variável | Padrão | Para quê |
 |---|---|---|
 | `PORT` | `3000` | porta do servidor |
-| `DB_PATH` | `var/leitura.db` | arquivo do banco SQLite (precisa ficar num disco persistente) |
+| `DATABASE_URL` | — | endereço do Postgres (Supabase). Sem ela, o app usa o PGlite, um Postgres embutido que guarda os dados na pasta `DB_PATH` |
+| `DB_PATH` | `var/pgdata` | pasta do PGlite, usada só quando não há `DATABASE_URL` (precisa ficar num disco persistente) |
+| `DATABASE_CA` | — | opcional: certificado raiz do Supabase, para verificar o servidor do banco por completo |
 | `NODE_ENV` | — | use `production` em produção: liga o cookie `Secure` e o HSTS (exige HTTPS) |
 | `TRUST_PROXY` | — | use `1` quando o app estiver atrás de um proxy ou balanceador (Render, Railway, Nginx) |
 
@@ -37,18 +39,29 @@ docker build -t conhecendo-jesus .
 docker run -p 3000:3000 -v cj-dados:/data conhecendo-jesus
 ```
 
-### Hospedagem
-O app roda em qualquer serviço que execute Node.js **com disco persistente**, como Render (com Disk), Railway (com Volume), Fly.io (com Volume) ou uma VPS.
-- Configure `NODE_ENV=production`, `TRUST_PROXY=1` e o `DB_PATH` apontando para o volume.
-- **Não** use serviços "serverless" sem disco (como as Functions da Vercel): o banco SQLite seria perdido a cada execução.
+### Hospedagem na Vercel (link oficial)
+O app está publicado em **https://conhecendo-jesus.vercel.app**. Cada push na branch ligada ao projeto atualiza esse mesmo link.
+- A Vercel serve os arquivos de `web/` pela CDN, e a função `api/index.js` atende as rotas `/api/*` (veja `vercel.json`).
+- Os dados ficam no **Postgres do Supabase**, no esquema `cj`, acessado por um papel próprio (`cj_app`) que só enxerga esse esquema. O esquema não é exposto pela API pública do Supabase.
+- A variável `DATABASE_URL` (configurada na Vercel, nunca no código) aponta para o *pooler* do Supabase (porta 6543).
+- As tabelas são criadas sozinhas no primeiro acesso, pelas migrações de `server/db.js`.
+- Para conferir depois de um deploy: `/api/health` (servidor) e `/api/health/db` (banco).
+
+### Outras hospedagens
+O app também roda em qualquer serviço Node.js: com `DATABASE_URL` apontando para um Postgres, ou sem ela, usando o PGlite numa pasta de disco persistente (Render com Disk, Railway com Volume, Fly com Volume ou uma VPS).
+- Configure `NODE_ENV=production` e `TRUST_PROXY=1`.
+- Sem `DATABASE_URL`, **não** use serviços serverless sem disco: o PGlite perderia os dados.
 
 ## Estrutura
 
 ```
-server/      API e servidor (Express + SQLite)
+server/      API e servidor (Express + Postgres)
+api/index.js função da Vercel (usa o mesmo server/app.js)
   app.js       rotas: cadastro, login, sessão, progresso, anotações, importação
   security.js  senhas (scrypt), tokens, validações, limite de tentativas
-  db.js        banco e migrações
+  db.js        banco (Postgres/Supabase ou PGlite) e migrações
+  ratelimit.js limite de tentativas guardado no banco
+  headers.js   cabeçalhos de segurança (os mesmos do vercel.json)
 web/         app (HTML + JS sem build) e conteúdo
   index.html, app.js
   data/content.json   todo o conteúdo das 52 semanas (gerado)
