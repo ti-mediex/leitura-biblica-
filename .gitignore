@@ -1,0 +1,16 @@
+node_modules/
+var/
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+.DS_Store
+
+# gerador de conteúdo (arquivos grandes ou gerados)
+biblias
+conteudo/fig/
+conteudo/bak/
+conteudo/*.pdf
+__pycache__/
+*.pyc

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conhecendo Jesus: 52 semanas</title>
+<meta name="theme-color" content="#1F3A5F">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Crimson+Text:ital,wght@0,400;0,600;0,700;1,400&family=Poppins:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#FBF6EC,#121a24);--card:light-dark(#ffffff,#1b2633);--ink:light-dark(#2B2B2B,#ece6d8);--mut:light-dark(#6f6a60,#a9a291);--navy:light-dark(#1F3A5F,#8fb3df);--gold:light-dark(#9c7a12,#e0bd4f);--wine:light-dark(#8C2F39,#e58a94);--olive:light-dark(#5E7F3E,#9fc77a);--line:light-dark(#e4dccb,#2c3a4a);--soft:light-dark(#f4eddd,#202d3b);--fs:1}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:calc(17px*var(--fs))/1.6 "Crimson Text",Georgia,serif;overflow-x:clip}
+h1,h2,h3,h4,.ui,button,input,select,nav,label{font-family:Poppins,system-ui,sans-serif}
+h1{font-size:clamp(28px,6vw,44px);line-height:1.08;margin:.1em 0;color:var(--navy)}h2{font-size:20px;color:var(--navy);margin:1.4em 0 .5em}h3{font-size:16px;margin:1em 0 .3em}
+a{color:var(--navy)}p{margin:.5em 0}
+button{font-size:14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px 14px;min-height:44px;cursor:pointer}
+button.pri{background:var(--navy);color:var(--bg);border-color:var(--navy)}
+button:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+textarea,input[type=text],input[type=search],input[type=password],select{width:100%;font:16px/1.5 "Crimson Text",Georgia,serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+textarea{min-height:96px;resize:vertical;background-image:repeating-linear-gradient(transparent 0 27px,var(--line) 27px 28px);line-height:28px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{position:sticky;top:0;z-index:5;background:var(--navy);color:var(--bg)}
+.top .in{max-width:1100px;margin:auto;display:flex;align-items:center;gap:14px;padding:10px 16px}
+.top b{font:600 15px Poppins,sans-serif;flex:1}
+#back{background:transparent;color:var(--bg);border-color:rgba(255,255,255,.4);padding:6px 12px;min-height:40px}
+#back[hidden]{display:none}
+a,button,label,.wk{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:rgba(156,122,18,.25)}
+.top nav{display:flex;gap:4px}
+.top nav a{color:var(--bg);text-decoration:none;font-size:13px;padding:8px 10px;border-radius:8px}
+.top nav a.on{background:rgba(255,255,255,.16)}
+.bot{display:none}
+main{max-width:1100px;margin:auto;padding:16px 16px 110px}
+@media(max-width:760px){.top nav{display:none}.bot{display:flex;position:fixed;bottom:0;left:0;right:0;z-index:6;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.bot a{flex:1;text-align:center;text-decoration:none;color:var(--mut);font:500 11px Poppins,sans-serif;padding:8px 0 10px}.bot a.on{color:var(--navy)}.bot a span{display:block;font-size:19px;line-height:1.2}}
+</style>
+<header class="top"><div class="in"><button id="back" hidden aria-label="Voltar">‹ Voltar</button><b>Conhecendo Jesus<span class="long"> · 52 semanas</span></b><span id="sync" class="sync" aria-live="polite"></span>
+<nav id="tnav"><a href="#hoje">Hoje</a><a href="#semanas">Semanas</a><a href="#nt">Novo Testamento</a><a href="#encontro">Encontro</a><a href="#mais">Mais</a><a href="#busca">Buscar</a></nav></div></header>
+<nav class="bot" id="bnav"><a href="#hoje"><span>☀</span>Hoje</a><a href="#semanas"><span>☰</span>Semanas</a><a href="#nt"><span>✚</span>NT</a><a href="#busca"><span>⌕</span>Buscar</a><a href="#mais"><span>⋯</span>Mais</a></nav>
+
+<style>
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:12px 0}
+.box{border-radius:12px;padding:12px 16px;margin:12px 0;border:1px solid var(--line);background:var(--soft)}
+.box>h4{margin:0 0 6px;font-size:12px;letter-spacing:.02em;color:var(--mut)}
+.box.g{border-color:#1DB954}.box.g>h4{color:#14833B}.box.r{border-color:#C4302B}.box.r>h4{color:#a02622}
+.box.n>h4{color:var(--navy)}.box.w>h4{color:var(--wine)}.box.o>h4{color:var(--olive)}.box.y>h4{color:var(--gold)}.box.p>h4{color:#7a5a92}
+.kicker{font:600 12px Poppins,sans-serif;color:var(--gold)}
+.sub{font-style:italic;color:var(--mut);font-size:1.15em;margin:0 0 10px}
+.verse{font-style:italic;font-size:1.2em;text-align:center;padding:6px 6px 2px}
+.ref{font:600 12px Poppins,sans-serif;color:var(--wine);text-align:center}
+.scr{column-width:320px;column-gap:28px;text-align:justify;hyphens:auto}
+.scr sup{font:700 .62em Poppins,sans-serif;color:var(--wine);margin-right:2px}
+.scr .ch{font:700 1.3em Poppins,sans-serif;color:var(--navy);margin-right:4px}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin:10px 0 4px;padding-bottom:4px}
+.tabs a{flex:none}.tabs button{flex:none;white-space:nowrap;border-radius:999px;padding:8px 16px}.tabs button.on{background:var(--navy);color:var(--bg)}
+.chip{display:inline-flex;align-items:center;gap:6px;font:500 13px Poppins,sans-serif;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);margin:3px 4px 3px 0;text-decoration:none;color:var(--ink)}
+.chip.sp{border-color:#1DB954}.chip.yt{border-color:#C4302B}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.wk{display:block;text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.wk small{font:600 11px Poppins,sans-serif;color:var(--gold)}.wk strong{display:block;font:600 15px Poppins,sans-serif;color:var(--navy);margin:2px 0}
+.bar{height:6px;border-radius:9px;background:var(--line);overflow:hidden;margin-top:8px}.bar i{display:block;height:100%;background:var(--olive)}
+.day{border-top:4px solid var(--navy);padding-top:6px;margin-top:26px}
+.check{display:flex;align-items:center;gap:10px;font:500 14px Poppins,sans-serif;cursor:pointer;min-height:44px}
+.check input{width:22px;height:22px;accent-color:var(--olive)}
+.lbl{font:600 12px Poppins,sans-serif;color:var(--wine);margin:12px 0 4px}
+table{border-collapse:collapse;width:100%;font-size:.95em}th{font:600 12px Poppins,sans-serif;text-align:left;background:var(--navy);color:var(--bg);padding:8px}td{border-bottom:1px solid var(--line);padding:8px;vertical-align:top}
+figure{margin:14px 0;text-align:center}figure img{max-width:100%;border-radius:10px;background:#FBF6EC}figcaption{font-size:.9em;color:var(--mut)}
+.hero{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:stretch}
+@media(max-width:760px){.hero{grid-template-columns:1fr}}
+.big{font:700 clamp(40px,9vw,64px)/1 Poppins,sans-serif;color:var(--navy)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.saved{font:500 11px Poppins,sans-serif;color:var(--olive);min-height:14px}
+.sync{font:500 11px Poppins,sans-serif;opacity:.85;white-space:nowrap}.sync[data-kind=offline],.sync[data-kind=error]{color:#ffd88a;opacity:1}
+@media(max-width:600px){.top .long{display:none}.top b{font-size:14px}}
+body.auth .top nav,body.auth .bot,body.auth .sync{display:none}
+.authwrap{max-width:440px;margin:24px auto}.authwrap .tabs button{flex:1}
+.wide{width:100%;margin-top:14px}.hint{font-size:.88em;color:var(--mut);margin:4px 0}
+.err{color:var(--wine);font:500 13px Poppins,sans-serif;min-height:18px;margin:8px 0 0}
+.note{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+a.cont{display:block;text-decoration:none;color:var(--ink);border-left:5px solid var(--olive)}a.cont strong{display:block;font:600 16px Poppins,sans-serif;color:var(--navy);margin:2px 0}
+.danger{border-color:var(--wine)}#del-go{color:var(--wine);border-color:var(--wine)}
+button:disabled{opacity:.6}
+.mem span.h{background:var(--ink);color:transparent;border-radius:3px}
+.res{border-bottom:1px solid var(--line);padding:10px 0}.res small{font:600 11px Poppins,sans-serif;color:var(--gold)}
+mark{background:#f3dc8a;color:#2b2b2b}
+.loading{padding:60px 0;text-align:center;font-family:Poppins,sans-serif;color:var(--mut)}
+</style>
+<main id="app"><div class="loading" id="load">Carregando o livro… <span id="prog"></span></div></main>
+
+<script src="app.js"></script>
+
+</body>
+</html>
