@@ -151,3 +151,79 @@ Siga as fases 0 a 5 do `SPEC.md` (Expo), consumindo **esta** API (`/api/auth/*`,
 - Doutrina reformada consistente (Westminster e 1689), sem posições que essas confissões rejeitam.
 - Tudo deve funcionar no celular, principalmente no iPhone, e no computador.
 - Ele quer testar cada etapa antes de seguir. Entregue sempre algo que dê para abrir e usar.
+
+## 9. Tudo o que o usuário pediu (histórico completo; continua valendo)
+
+> Regra do próprio usuário: **"Leve em conta todos os comentários anteriores nessa construção. Tudo deve ser considerado."** Um pedido novo nunca anula os anteriores.
+
+### 9.1 Pedidos sobre o livro e o conteúdo (na ordem em que vieram)
+1. **Plano de 52 semanas** para ele e a namorada, que está começando a conhecer Jesus.
+   - O plano começa em **sexta-feira, 18/12/2026**.
+   - Leitura diária de sexta a quinta; o casal se reúne **toda sexta-feira**.
+   - Cada semana tem: lições, meditações, conexões **Antigo ↔ Novo Testamento**, mapas, figuras, tabelas e "O que Jesus faria?".
+   - Foi entregue primeiro como um livro em PDF clicável.
+2. **Doutrina reformada robusta**, sem divergências com as igrejas reformadas tradicionais:
+   - Confissão de Westminster e Confissão Batista de 1689;
+   - igreja do usuário: A Ponte, ligada às tradições batista e presbiteriana.
+3. **Revisão por 5 "agentes"** (pastores e discipuladores experientes, com foco em adultos de 30 a 40 anos): presbiteriano, batista, discipulador, teólogo e especialista em casais. O usuário também pediu:
+   - mais figuras, mapas e recursos didáticos;
+   - **todas as passagens bíblicas impressas**, para não precisar abrir a Bíblia;
+   - **espaço para anotações em cada lição**.
+4. **Plano de leitura do Novo Testamento inteiro** ao longo das 52 semanas, **com os Evangelhos primeiro** (de Mateus 1 em 18/12/2026 a Apocalipse 22 em 16/12/2027).
+5. **Louvor** em toda semana:
+   - sugestões de músicas com link do **Spotify** (os dois têm conta);
+   - uma música para **abrir** e outra para **encerrar** cada encontro, mais músicas para ouvir durante a semana.
+6. **Vozes da Igreja e comentários**:
+   - citações de grandes pensadores (autores em domínio público e confissões);
+   - um **comentário simples para cada dia** (364 no total), com linguagem **densa no conteúdo e simples para leigos**;
+   - **vídeos** por semana (links de busca no YouTube: BibleProject e outros canais).
+7. **"Atue como Jesus"**: o assistente não fala como se fosse Jesus. Em vez disso, o livro ganhou a seção **"Como Jesus formou os Doze"**, que é o método de discipulado aplicado ao casal.
+8. **App** para computador e celular, que possa ser enviado a outros casais e duplas de discipulado, com tudo funcionando dentro dele (anotações, links). Inclui a especificação (SPEC.md) e uma versão HTML para testes.
+9. **Tudo clicável no iPhone** (corrigido com o `act()`; veja a seção 5).
+10. **Login com usuário e senha**, salvando leituras, estudos, anotações e etapa em andamento (feito; veja a seção 2).
+
+### 9.2 Estrutura fixa de cada semana (está no content.json; não remova seções)
+- **Abertura:** versículo para memorizar, "A semana em um olhar", Louvor, Vídeos, **Para quem está começando** e Para começar.
+- **Ensino:**
+  - Vozes da Igreja, quadros especiais, Palavras para entender e Ilustração;
+  - figuras e mapas, tabela, **Para aprofundar** e História da Igreja;
+  - **Conexões AT ↔ NT** com o texto bíblico.
+- **Leituras diárias** (7 dias): texto do tema, "Para entender o texto" (comentário), pergunta para meditar e anotação; depois a leitura do NT do dia e mais uma anotação.
+- **Encontro de sexta:**
+  - louvor de abertura e encerramento e o roteiro de cerca de 1h20;
+  - **O que Jesus faria?**, Doutrina em uma frase, **Breve Catecismo** e **Uma pergunta difícil**;
+  - perguntas, **Para conversar a dois**, **Exercício prático**, Desafio e Oração (um modelo, não uma fórmula).
+- **Anotações da semana** (4 seções):
+  - o que Deus me ensinou;
+  - dúvidas;
+  - ressalvas e o que quero aprofundar;
+  - oração.
+- **Começo do livro:**
+  - carta pastoral;
+  - "Como Jesus formou os Doze";
+  - Como usar (roteiro do encontro, **Combinados do casal**, Palavra a cada um);
+  - calendário e plano do NT.
+- **Apêndices:** profecias cumpridas, "Eu Sou", parábolas, milagres, glossário, os 52 versículos, Catecismo, Solas e confissões, livros e recursos, playlist do ano.
+
+### 9.3 Decisões doutrinárias e pastorais dos revisores (já aplicadas no conteúdo; mantenha)
+- **Lei:** os três usos da lei (civil, pedagógico e normativo).
+- **Pecado e aliança:** pecado original e aliança das obras.
+- **Deus:** impassibilidade de Deus.
+- **Redenção:** expiação definida (em "Para aprofundar"), ordem da salvação (*ordo salutis*), os três ofícios de Cristo e as duas naturezas.
+- **Batismo:** as **posições batista e presbiteriana apresentadas com equilíbrio**, lado a lado (Westminster e 1689). O app não toma partido.
+- **Dons espirituais:** visão **cessacionista com nuance**, respeitando os irmãos que pensam diferente.
+- **Contra a teologia da prosperidade**; ensino claro sobre **juízo e inferno**; **não há purgatório**.
+- **Efésios 5:** leitura **complementarista**, **com proteção explícita contra abuso**. Submissão nunca justifica violência ou controle.
+- **Casal:**
+  - **não presumir a conversão da namorada**: o texto convida, não pressupõe;
+  - **combinados** de pureza e limites;
+  - discipulado individual sempre com alguém **do mesmo sexo**;
+  - quadros sobre **divórcio** e **morar juntos** tratados com graça e verdade.
+- **Catecismo:** tradução própria do Breve Catecismo de Westminster.
+- **Citações:** só de autores em domínio público ou de confissões.
+
+### 9.4 Limitações conhecidas (diga ao usuário se forem relevantes)
+- **Sem fotos reais:** os sites de imagens (Wikimedia e outros) estavam bloqueados no ambiente de geração. As 33 figuras são mapas e diagramas próprios. Para incluir fotos, o host precisa ser liberado nas configurações do claude.ai (Settings > Capabilities), usando imagens com licença livre e créditos.
+- **Links do Spotify e do YouTube são de busca**, não de faixa ou vídeo específico, porque não foi possível verificar os IDs. Fazer curadoria manual é uma melhoria pendente (veja a seção 20 do SPEC).
+- **Links "NVI"** apontam para bible.com. O texto da NVI não pode ser embutido por causa da licença; o texto embutido é a Bíblia Livre (CC BY 4.0, atribuição obrigatória).
+- **Datas litúrgicas:** a Páscoa de 2027 (28/03) cai nas semanas 15 e 16; Pentecostes (16/05) e a Ascensão (06/05) também estão alinhados ao plano que começa em 18/12/2026.
