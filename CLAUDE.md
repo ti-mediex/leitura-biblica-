@@ -14,7 +14,8 @@
   - `requireAuth` quando ler ou gravar dados do usuário;
   - teste em `tests/`, incluindo o teste de isolamento entre usuários.
 - Senhas usam apenas `hashPassword` e `verifyPassword` (scrypt). Nunca devolva `pass` em respostas.
-- Mudanças no banco entram como uma nova migração no fim do array `MIGRATIONS` em `server/db.js`. Nunca altere uma migração existente.
+- O banco é o Postgres do Supabase, esquema `cj` (sempre escreva `cj.tabela` no SQL). Mudanças no banco entram como uma nova migração no fim do array `MIGRATIONS` em `server/db.js`. Nunca altere uma migração existente.
+- Nunca grave a senha do banco nem a `DATABASE_URL` no repositório.
 - Antes de cada commit, `npm test` precisa passar.
 - Datas: use datas locais. Nunca use `toISOString` para obter o dia de "hoje".
 - Acessibilidade: áreas de toque com pelo menos 44 px, rótulos em todos os campos e foco visível.

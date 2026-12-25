@@ -16,15 +16,16 @@
 - **Idioma:** tudo em português do Brasil. O usuário escreve em português e espera respostas em português.
 - **Repositório:** `ti-mediex/leitura-biblica-`, branch `main`. O CI do GitHub Actions roda `npm test` a cada push.
 
-## 2. Estado atual (commit inicial `f3bfe46`, 20/12/2026)
+## 2. Estado atual (25/12/2026)
 
 Pronto e testado:
-- **Login com usuário e senha**:
+- **Login com e-mail ou telefone e senha**:
   - cadastro, entrada, saída, troca de senha e exclusão de conta;
   - sessão de 30 dias em cookie HttpOnly e SameSite=Lax; o banco guarda só o hash do token;
   - senhas com scrypt;
   - limite de tentativas (8 a cada 15 min por IP e usuário) e limite de cadastros (20 por hora por IP);
   - proteção contra CSRF (verifica `Origin` e exige JSON) e CSP sem scripts inline.
+- **Banco no Supabase** (projeto `conhecendo-jesus`, esquema `cj`, papel `cj_app`): tabelas criadas pela migração 1. Sem `DATABASE_URL`, o app usa um Postgres embutido (PGlite). Falta configurar a conexão onde o app for hospedado (README, "Conectar ao Supabase").
 - **Tudo salvo na conta**:
   - leituras do tema (`d1`–`d364`) e do Novo Testamento (`nt1`–`nt364`);
   - encontros realizados (`enc1`–`enc52`);
@@ -35,7 +36,7 @@ Pronto e testado:
 - **Importação**: dados do protótipo antigo (`localStorage cj52:v1`) ou de um backup colado podem ser importados sem apagar o que já está na conta.
 - **Navegação por toque**: compatível com o visualizador do iPhone (veja a seção 5).
 - **Testes**:
-  - 16 testes da API em `tests/api.test.js`;
+  - 25 testes da API em `tests/api.test.js`, rodando no PGlite e, no CI, também num Postgres 17;
   - E2E manual com Playwright no celular (390 px, toque) e no desktop, cobrindo cadastro, importação, anotação, marcação, outro aparelho, modo sem conexão, sair e entrar de novo, e isolamento entre usuários. Esse E2E **ainda não está no repositório** (é a tarefa A1).
 
 Ainda não existe: recuperação de senha, pareamento da dupla, data de início por usuário, PWA, notificações, app nativo e hospedagem em produção.
@@ -44,20 +45,20 @@ Ainda não existe: recuperação de senha, pareamento da dupla, data de início 
 
 ```bash
 npm install
-npm start                 # http://localhost:3000  (banco em var/leitura.db)
-npm test                  # 16 testes da API
-PORT=3999 DB_PATH=/tmp/t.db npm start   # banco descartável para testes manuais
+npm start                 # http://localhost:3000  (banco local em var/pgdata)
+npm test                  # 25 testes da API
+PORT=3999 PGLITE_DIR=/tmp/cj-teste npm start   # banco descartável para testes manuais
 ```
-Requisito: Node 20 ou mais recente. `better-sqlite3` é um módulo nativo; se trocar a versão do Node, rode `npm rebuild`.
+Requisito: Node 20 ou mais recente.
 
 ## 4. Mapa do código
 
 | Arquivo | O que faz |
 |---|---|
 | `server/app.js` | `createApp(opts)`: rotas `/api/*`, cabeçalhos de segurança, arquivos estáticos de `web/`. Testável com `dbPath: ':memory:'`. |
-| `server/security.js` | `hashPassword` e `verifyPassword` (scrypt), tokens, regex das chaves (`NOTE_KEY_RE`, `validCheckKey`), `LIMITS`, `RateLimiter`. |
-| `server/db.js` | Abre o SQLite (WAL, foreign keys) e aplica as `MIGRATIONS` em sequência (`user_version`). |
-| `server/index.js` | Sobe o servidor (variáveis `PORT`, `DB_PATH`, `NODE_ENV`, `TRUST_PROXY`). |
+| `server/security.js` | `hashPassword` e `verifyPassword` (scrypt), `normalizeLogin` (e-mail ou telefone), tokens, regex das chaves (`NOTE_KEY_RE`, `validCheckKey`), `LIMITS`, `RateLimiter`. |
+| `server/db.js` | Conecta ao Postgres (ou abre o PGlite) e aplica as `MIGRATIONS` em sequência (`cj.schema_version`). |
+| `server/index.js` | Sobe o servidor (variáveis `DATABASE_URL`, `DATABASE_CA_CERT`, `PGLITE_DIR`, `PORT`, `NODE_ENV`, `TRUST_PROXY`). |
 | `web/index.html` | Estrutura e CSS: tokens de cor, tema escuro e layout para celular e desktop. |
 | `web/app.js` | Todo o front-end, sem frameworks e sem etapa de build. Seções: conta e sincronização (`api`, `queue`, `flush`, `startSession`, `showAuth`, `logout`); views (`viewHoje`, `viewEstudo`, `viewDia`, `viewEncontro`, `viewNotas`, `viewNT`, `APX`, `viewAjustes`); busca; roteador (`go`, `back`, `render`, `rememberRoute`); eventos (`act`, toque, `input`/`change`/`submit`); carregamento. |
 | `web/data/content.json` | Conteúdo das 52 semanas (2,5 MB). **Gerado**: não edite à mão. Schema na seção 5.3 do SPEC. |
@@ -73,13 +74,13 @@ Requisito: Node 20 ou mais recente. `better-sqlite3` é um módulo nativo; se tr
 3. **CSP:** nada de `<script>` inline nem `onclick=`. Estilos inline em atributos são permitidos (`'unsafe-inline'` em `style-src`).
 4. **`{'__proto__': 'x'}` em JavaScript não cria uma chave.** Para testar chaves maliciosas, envie o JSON cru como string (veja o teste "rejeita chaves e valores inválidos").
 5. **Datas:** o plano usa `meta.start` (2026-12-18) para todos os usuários, e "hoje" é calculado com a data local. Nunca use `toISOString()` para obter o dia de hoje.
-6. **Hospedagem:** o SQLite precisa de disco persistente. Na Vercel (serverless) os dados seriam perdidos; use Render, Railway, Fly ou uma VPS com volume.
+6. **Hospedagem:** os dados ficam no Supabase. O limite de tentativas é em memória, então rode uma única cópia do servidor (em serverless, como na Vercel, ele perderia o efeito).
 7. **O artifact no claude.ai** (protótipo antigo) não consegue chamar o servidor, porque a CSP de lá bloqueia `fetch` para outros endereços. O login só funciona com o servidor deste repositório rodando.
 
 ## 6. Próximas tarefas (em ordem sugerida), com prompts prontos
 
 ### A1: Colocar o teste E2E no repositório
-**Prompt:** "Adicione testes E2E com Playwright (`@playwright/test`) em `e2e/`. O teste sobe o servidor com `DB_PATH` temporário em `globalSetup` e cobre:
+**Prompt:** "Adicione testes E2E com Playwright (`@playwright/test`) em `e2e/`. O teste sobe o servidor com `PGLITE_DIR` temporário em `globalSetup` e cobre:
 - no celular (390×844, `hasTouch`): cadastro com senhas diferentes (mensagem de erro) e depois correto; importar dados do `localStorage cj52:v1`; ler as leituras de hoje; escrever anotação e ver 'Salvo na sua conta'; marcar leitura; navegar por todas as abas da semana e por todos os itens de 'Mais' usando `tap()`;
 - no desktop: entrar com senha errada e depois certa; ver o cartão 'Continuar de onde parei'; anotação feita no celular aparece aqui; `context.setOffline(true)`, escrever, voltar online e conferir no servidor; sair, entrar de novo e verificar o tamanho da letra salvo;
 - isolamento: um segundo usuário não vê nada do primeiro.
@@ -90,7 +91,7 @@ Adicione `npm run e2e` e um job no CI."
 
 ### A2: Recuperação de senha
 **Prompt:** "Implemente recuperação de senha sem depender de e-mail no primeiro momento:
-1. Papel de administrador: coluna `is_admin` numa nova migração, e o primeiro usuário criado via `npm run create-admin -- <usuario>` (script CLI).
+1. Papel de administrador: coluna `is_admin` numa nova migração, e o primeiro administrador definido via `npm run create-admin -- <email-ou-telefone>` (script CLI).
 2. Rota `POST /api/admin/reset-password {username}`, só para admin. Ela gera uma senha temporária de 10 caracteres, marca `must_change_password = 1` e invalida as sessões do usuário.
 3. No login, se `must_change_password` estiver marcado, o app pede uma nova senha antes de continuar.
 4. Tela simples de administração em Mais › Administração (só para admin): buscar usuário e redefinir a senha.
@@ -113,7 +114,7 @@ Nas semanas 15 e 16, mostre um aviso discreto se a data de início não for 18/1
 **Aceite:** um usuário que começa em outra sexta vê o dia 1 nessa data; os testes cobrem a validação da sexta-feira.
 
 ### A4: Dupla (casal ou discipulado)
-**Prompt:** "Implemente o pareamento da seção 3 (v1.1) e 6.2 do SPEC, usando SQLite em vez de Supabase:
+**Prompt:** "Implemente o pareamento da seção 3 (v1.1) e 6.2 do SPEC, usando o Postgres atual (esquema `cj`) e a autenticação própria:
 - tabelas `pairs` e `pair_members` (máximo de 2 membros);
 - código de convite de 6 caracteres válido por 48 h;
 - `POST /api/pairs` cria a dupla; `POST /api/pairs/join {code}` entra nela; `DELETE /api/pairs/me` sai dela;
@@ -131,7 +132,7 @@ Tela 'Dupla' em Mais. Testes: um terceiro membro é recusado; quem não é membr
 **Aceite:** depois da primeira visita, com o modo avião ligado, o app abre e mostra a cópia local; o Lighthouse aprova a PWA como instalável.
 
 ### A6: Hospedagem
-**Prompt:** "Prepare o deploy no Render: crie `render.yaml` com um web service Node, um Disk de 1 GB montado em `/data`, `DB_PATH=/data/leitura.db`, `NODE_ENV=production`, `TRUST_PROXY=1` e health check em `/api/health`. Documente no README os passos e o backup diário do arquivo `.db` (por exemplo, `sqlite3 .backup` num cron)."
+**Prompt:** "Prepare o deploy no Render: crie `render.yaml` com um web service Node, `NODE_ENV=production`, `TRUST_PROXY=1`, `DATABASE_URL` e `DATABASE_CA_CERT` como segredos (sem valores no repositório) e health check em `/api/health`. Documente no README os passos."
 Peça a confirmação do usuário antes de criar qualquer recurso pago.
 
 ### A7: Lembretes

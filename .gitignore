@@ -4,6 +4,7 @@ var/
 *.db-wal
 *.db-shm
 .env
+*.crt
 .env.*
 .DS_Store
 

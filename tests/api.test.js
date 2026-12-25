@@ -2,16 +2,30 @@
 // Testes da API de login e salvamento (node --test).
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const { createApp } = require('../server/app');
+const { openDb, pgConfig } = require('../server/db');
+const { normalizeLogin } = require('../server/security');
 
-let server, base, app;
+// Sem TEST_DATABASE_URL os testes usam o Postgres embutido. Com ela, um servidor Postgres
+// de teste, que é ESVAZIADO no começo: por isso só aceitamos um endereço local.
+const TEST_URL = process.env.TEST_DATABASE_URL;
+let server, base, app, db;
 
 before(async () => {
-  app = createApp({ dbPath: ':memory:', loginMax: 5, registerMax: 100 });
+  if (TEST_URL && !['localhost', '127.0.0.1'].includes(new URL(TEST_URL).hostname)) throw new Error('TEST_DATABASE_URL precisa ser local.');
+  db = await openDb({ url: TEST_URL });
+  if (TEST_URL) await db.query('TRUNCATE cj.users CASCADE');
+  app = await createApp({ db, loginMax: 5, registerMax: 100 });
   await new Promise((r) => { server = app.listen(0, r); });
   base = `http://127.0.0.1:${server.address().port}`;
 });
-after(() => { server.close(); app.locals.close(); });
+after(async () => { server.close(); await app.locals.close(); });
+
+const email = (name) => `${name}@exemplo.com`;
+const count = async (sql, params) => Number((await db.query(sql, params)).rows[0].n);
 
 // Cliente simples que guarda o cookie de sessão, como um navegador.
 function client() {
@@ -33,25 +47,37 @@ function client() {
   };
 }
 
-async function newUser(username, password = 'senha-forte-1') {
+async function newUser(name, password = 'senha-forte-1') {
   const c = client();
-  const r = await c('POST', '/api/auth/register', { username, password, name: 'Teste ' + username });
+  const r = await c('POST', '/api/auth/register', { username: email(name), password, name: 'Teste ' + name });
   assert.equal(r.status, 201, JSON.stringify(r.data));
   return c;
 }
 
-test('cadastro valida usuário e senha', async () => {
+test('usuário precisa ser um e-mail ou um telefone válido', async () => {
   const c = client();
-  assert.equal((await c('POST', '/api/auth/register', { username: 'ab', password: 'senha-forte-1' })).status, 400);
-  assert.equal((await c('POST', '/api/auth/register', { username: 'Maria Silva', password: 'senha-forte-1' })).status, 400);
-  assert.equal((await c('POST', '/api/auth/register', { username: 'maria', password: 'curta' })).status, 400);
+  for (const username of ['maria', 'maria@', 'maria@exemplo', 'Maria Silva', '98765-4321', '(11) 1234-567', '+55 11 123', 'x11987654321', '']) {
+    assert.equal((await c('POST', '/api/auth/register', { username, password: 'senha-forte-1' })).status, 400, username);
+  }
+  assert.equal((await c('POST', '/api/auth/register', { username: email('maria'), password: 'curta' })).status, 400);
 });
 
-test('cadastro cria sessão com cookie seguro e devolve o usuário', async () => {
+test('telefone e e-mail são guardados numa forma única', () => {
+  for (const t of ['(11) 98765-4321', '11987654321', '011 98765 4321', '+55 11 98765-4321', '55 (11) 98765.4321']) {
+    assert.equal(normalizeLogin(t), '+5511987654321', t);
+  }
+  assert.equal(normalizeLogin('(55) 99999-1234'), '+5555999991234', 'DDD 55 não é confundido com o código do país');
+  assert.equal(normalizeLogin('1134567890'), '+551134567890', 'telefone fixo');
+  assert.equal(normalizeLogin('+351 912 345 678'), '+351912345678', 'outro país');
+  assert.equal(normalizeLogin('  Ana.Souza+livro@Exemplo.COM.br '), 'ana.souza+livro@exemplo.com.br');
+  assert.equal(normalizeLogin(undefined), null);
+});
+
+test('cadastro por e-mail cria sessão com cookie seguro e devolve o usuário', async () => {
   const c = client();
-  const r = await c('POST', '/api/auth/register', { username: 'Joao.Silva', password: 'senha-forte-1', name: 'João', role: 'discipulo' });
+  const r = await c('POST', '/api/auth/register', { username: 'Joao.Silva@Exemplo.com', password: 'senha-forte-1', name: 'João', role: 'discipulo' });
   assert.equal(r.status, 201);
-  assert.equal(r.data.user.username, 'joao.silva');
+  assert.equal(r.data.user.username, 'joao.silva@exemplo.com');
   assert.equal(r.data.user.role, 'discipulo');
   assert.match(r.setCookie, /HttpOnly/i);
   assert.match(r.setCookie, /SameSite=Lax/i);
@@ -61,9 +87,22 @@ test('cadastro cria sessão com cookie seguro e devolve o usuário', async () =>
   assert.equal(me.data.user.name, 'João');
 });
 
-test('usuário repetido é recusado', async () => {
+test('cadastro por telefone entra com qualquer forma de escrever o número', async () => {
+  const r = await client()('POST', '/api/auth/register', { username: '(21) 99876-5432', password: 'senha-do-fone' });
+  assert.equal(r.status, 201, JSON.stringify(r.data));
+  assert.equal(r.data.user.username, '+5521998765432');
+  for (const username of ['21998765432', '+55 21 99876-5432', '(21) 99876 5432']) {
+    const c = client();
+    assert.equal((await c('POST', '/api/auth/login', { username, password: 'senha-do-fone' })).status, 200, username);
+    assert.equal((await c('GET', '/api/me')).data.user.username, '+5521998765432');
+  }
+  const again = await client()('POST', '/api/auth/register', { username: '+5521998765432', password: 'outra-senha-1' });
+  assert.equal(again.status, 409, 'o mesmo número não cria duas contas');
+});
+
+test('e-mail repetido é recusado, mesmo com outras maiúsculas', async () => {
   await newUser('repetido');
-  const r = await client()('POST', '/api/auth/register', { username: 'REPETIDO', password: 'outra-senha-1' });
+  const r = await client()('POST', '/api/auth/register', { username: 'REPETIDO@exemplo.com', password: 'outra-senha-1' });
   assert.equal(r.status, 409);
 });
 
@@ -77,21 +116,21 @@ test('sem sessão não acessa dados', async () => {
 test('login com senha errada falha; com senha certa entra', async () => {
   await newUser('ana', 'senha-da-ana');
   const c = client();
-  const bad = await c('POST', '/api/auth/login', { username: 'ana', password: 'errada-123' });
+  const bad = await c('POST', '/api/auth/login', { username: email('ana'), password: 'errada-123' });
   assert.equal(bad.status, 401);
-  assert.equal(bad.data.error, 'Usuário ou senha incorretos.');
-  const nobody = await c('POST', '/api/auth/login', { username: 'ninguem', password: 'qualquer-1' });
+  assert.equal(bad.data.error, 'E-mail, telefone ou senha incorretos.');
+  const nobody = await c('POST', '/api/auth/login', { username: email('ninguem'), password: 'qualquer-1' });
   assert.equal(nobody.data.error, bad.data.error, 'mesma mensagem para usuário inexistente');
-  const ok = await c('POST', '/api/auth/login', { username: ' Ana ', password: 'senha-da-ana' });
+  const ok = await c('POST', '/api/auth/login', { username: ' Ana@Exemplo.com ', password: 'senha-da-ana' });
   assert.equal(ok.status, 200);
-  assert.equal((await c('GET', '/api/me')).data.user.username, 'ana');
+  assert.equal((await c('GET', '/api/me')).data.user.username, email('ana'));
 });
 
 test('muitas tentativas erradas bloqueiam temporariamente', async () => {
   await newUser('bloqueio', 'senha-certa-1');
   const c = client();
-  for (let i = 0; i < 5; i++) assert.equal((await c('POST', '/api/auth/login', { username: 'bloqueio', password: 'x' + i + 'errada' })).status, 401);
-  const r = await c('POST', '/api/auth/login', { username: 'bloqueio', password: 'senha-certa-1' });
+  for (let i = 0; i < 5; i++) assert.equal((await c('POST', '/api/auth/login', { username: email('bloqueio'), password: 'x' + i + 'errada' })).status, 401);
+  const r = await c('POST', '/api/auth/login', { username: email('bloqueio'), password: 'senha-certa-1' });
   assert.equal(r.status, 429);
   assert.ok(Number(r.headers.get('retry-after')) > 0);
 });
@@ -109,7 +148,7 @@ test('salva leituras, anotações, perfil e etapa em andamento; tudo volta em no
   await c('PATCH', '/api/state', { checks: { d2: false }, notes: { s1_notas_1: '' } });
 
   const c2 = client(); // outro aparelho
-  assert.equal((await c2('POST', '/api/auth/login', { username: 'pedro', password: 'senha-do-pedro' })).status, 200);
+  assert.equal((await c2('POST', '/api/auth/login', { username: email('pedro'), password: 'senha-do-pedro' })).status, 200);
   const st = (await c2('GET', '/api/state')).data;
   assert.deepEqual(st.checks, { d1: true, nt1: true, enc1: true });
   assert.deepEqual(st.notes, { s1_d1_meditacao: 'Jesus é o Verbo eterno.', s1_encontro: 'Combinamos orar juntos.' });
@@ -168,14 +207,14 @@ test('sair encerra a sessão', async () => {
 test('trocar senha exige a atual e desconecta os outros aparelhos', async () => {
   const c1 = await newUser('troca', 'senha-antiga-1');
   const c2 = client();
-  await c2('POST', '/api/auth/login', { username: 'troca', password: 'senha-antiga-1' });
+  await c2('POST', '/api/auth/login', { username: email('troca'), password: 'senha-antiga-1' });
   assert.equal((await c1('PUT', '/api/auth/password', { current: 'errada-000', next: 'senha-nova-22' })).status, 401);
   assert.equal((await c1('PUT', '/api/auth/password', { current: 'senha-antiga-1', next: 'curta' })).status, 400);
   assert.equal((await c1('PUT', '/api/auth/password', { current: 'senha-antiga-1', next: 'senha-nova-22' })).status, 200);
   assert.equal((await c1('GET', '/api/me')).status, 200, 'o aparelho atual continua conectado');
   assert.equal((await c2('GET', '/api/me')).status, 401, 'o outro aparelho sai');
-  assert.equal((await client()('POST', '/api/auth/login', { username: 'troca', password: 'senha-antiga-1' })).status, 401);
-  assert.equal((await client()('POST', '/api/auth/login', { username: 'troca', password: 'senha-nova-22' })).status, 200);
+  assert.equal((await client()('POST', '/api/auth/login', { username: email('troca'), password: 'senha-antiga-1' })).status, 401);
+  assert.equal((await client()('POST', '/api/auth/login', { username: email('troca'), password: 'senha-nova-22' })).status, 200);
 });
 
 test('apagar conta exige senha e remove todos os dados', async () => {
@@ -184,17 +223,66 @@ test('apagar conta exige senha e remove todos os dados', async () => {
   assert.equal((await c('DELETE', '/api/account', { password: 'errada-123' })).status, 401);
   assert.equal((await c('DELETE', '/api/account', { password: 'senha-apagar-1' })).status, 200);
   assert.equal((await c('GET', '/api/me')).status, 401);
-  const db = app.locals.db;
-  assert.equal(db.prepare("SELECT COUNT(*) n FROM users WHERE username='apagar'").get().n, 0);
-  assert.equal(db.prepare('SELECT COUNT(*) n FROM notes n LEFT JOIN users u ON u.id=n.user_id WHERE u.id IS NULL').get().n, 0);
-  assert.equal(db.prepare('SELECT COUNT(*) n FROM progress p LEFT JOIN users u ON u.id=p.user_id WHERE u.id IS NULL').get().n, 0);
+  assert.equal(await count('SELECT count(*) AS n FROM cj.users WHERE username = $1', [email('apagar')]), 0);
+  assert.equal(await count('SELECT count(*) AS n FROM cj.notes x LEFT JOIN cj.users u ON u.id = x.user_id WHERE u.id IS NULL'), 0);
+  assert.equal(await count('SELECT count(*) AS n FROM cj.progress x LEFT JOIN cj.users u ON u.id = x.user_id WHERE u.id IS NULL'), 0);
 });
 
 test('senhas são guardadas com hash (scrypt), nunca em texto', async () => {
   await newUser('hash', 'minha-senha-secreta');
-  const row = app.locals.db.prepare("SELECT pass FROM users WHERE username='hash'").get();
+  const row = (await db.query('SELECT pass FROM cj.users WHERE username = $1', [email('hash')])).rows[0];
   assert.match(row.pass, /^scrypt\$/);
   assert.ok(!row.pass.includes('minha-senha-secreta'));
+});
+
+test('o próprio banco recusa um usuário que não seja e-mail nem telefone', async () => {
+  await assert.rejects(db.query("INSERT INTO cj.users (username, pass) VALUES ('maria', 'x')"), /users_username_email_ou_telefone/);
+});
+
+test('o caractere nulo é removido em vez de causar erro', async () => {
+  const c = await newUser('nulo');
+  assert.equal((await c('PATCH', '/api/state', { notes: { s1_notas_0: 'a\u0000b' }, profile: { name: 'N\u0000ome' } })).status, 200);
+  const st = (await c('GET', '/api/state')).data;
+  assert.equal(st.notes.s1_notas_0, 'ab');
+  assert.equal(st.profile.name, 'Nome');
+});
+
+test('grava muitas chaves de uma vez e muda só o ajuste enviado', async () => {
+  const c = await newUser('muitas');
+  const checks = Object.fromEntries(Array.from({ length: 364 }, (_, i) => ['d' + (i + 1), true]));
+  assert.equal((await c('PATCH', '/api/state', { checks, settings: { fs: 1.3 } })).status, 200);
+  assert.equal((await c('PATCH', '/api/state', { settings: { lastRoute: 'semana-2' } })).status, 200);
+  const st = (await c('GET', '/api/state')).data;
+  assert.equal(Object.keys(st.checks).length, 364);
+  assert.deepEqual(st.settings, { fs: 1.3, lastRoute: 'semana-2' });
+});
+
+test('sessão vencida é recusada', async () => {
+  const c = await newUser('vencida');
+  await db.query("UPDATE cj.sessions SET expires_at = now() - interval '1 minute' WHERE user_id = (SELECT id FROM cj.users WHERE username = $1)", [email('vencida')]);
+  assert.equal((await c('GET', '/api/state')).status, 401);
+});
+
+test('os dados continuam lá depois de reiniciar o banco local', async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cj-'));
+  try {
+    const first = await openDb({ dataDir });
+    await first.query('INSERT INTO cj.users (username, pass) VALUES ($1, $2)', ['fica@exemplo.com', 'x']);
+    await first.close();
+    const second = await openDb({ dataDir });
+    assert.equal((await second.query('SELECT count(*)::int AS n FROM cj.users')).rows[0].n, 1);
+    await second.close();
+  } finally {
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('conexão remota sempre verifica o certificado do servidor', () => {
+  const url = 'postgresql://cj_app.ref:s@aws-0-sa-east-1.pooler.supabase.com:5432/postgres?sslmode=require';
+  assert.equal(pgConfig(url).ssl, true);
+  assert.equal(pgConfig(url).connectionString.includes('sslmode'), false);
+  assert.deepEqual(pgConfig(url, '-----BEGIN CERTIFICATE-----\\nabc').ssl, { ca: '-----BEGIN CERTIFICATE-----\nabc' });
+  assert.equal(pgConfig('postgresql://a:b@localhost:5432/x').ssl, false);
 });
 
 test('bloqueia pedidos de outra origem (CSRF) e que não sejam JSON', async () => {
@@ -214,4 +302,17 @@ test('serve o app com cabeçalhos de segurança', async () => {
   assert.equal(j.status, 200);
   const content = await j.json();
   assert.equal(content.weeks.length, 52);
+});
+
+test('o cadastro limita também as tentativas com e-mail já usado', async () => {
+  const limited = await createApp({ db, registerMax: 2 });
+  const srv = await new Promise((r) => { const x = limited.listen(0, () => r(x)); });
+  const call = (username) => fetch(`http://127.0.0.1:${srv.address().port}/api/auth/register`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username, password: 'senha-forte-1' }),
+  }).then((r) => r.status);
+  await newUser('conhecida');
+  assert.equal(await call(email('conhecida')), 409);
+  assert.equal(await call(email('conhecida')), 409);
+  assert.equal(await call(email('conhecida')), 429);
+  srv.close(); // o banco é o mesmo dos outros testes: não fecha aqui
 });
