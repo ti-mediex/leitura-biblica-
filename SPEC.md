@@ -5,7 +5,7 @@ Versão do documento: 1.0, de 18/12/2026
 Conteúdo de origem: livro "Conhecendo Jesus: 52 semanas a dois", 2ª edição (PDF de 822 páginas)
 Protótipo de referência: `prototipo/index.html`, que lê `prototipo/data/content.json` e `prototipo/img/*.webp`
 
-> **Estado atual (20/12/2026):** a versão web com login por usuário e senha já está implementada neste repositório: `server/` (Node, Express e SQLite) e `web/`. As leituras, os encontros, as anotações e a etapa em andamento ficam salvos na conta de cada pessoa. Detalhes na seção 22. As fases abaixo continuam válidas para a versão nativa (Expo). A camada de contas da seção 6.2 pode reaproveitar a API atual em vez do Supabase.
+> **Estado atual (20/12/2026):** a versão web com login por e-mail ou telefone e senha já está implementada neste repositório: `server/` (Node, Express e Postgres no Supabase) e `web/`. As leituras, os encontros, as anotações e a etapa em andamento ficam salvos na conta de cada pessoa. Detalhes na seção 22. As fases abaixo continuam válidas para a versão nativa (Expo). A camada de contas da seção 6.2 pode reaproveitar a API atual em vez do Supabase.
 
 ---
 
@@ -625,11 +625,11 @@ conhecendo-jesus/
 
 ## 22. Implementado: versão web com login (v1.0-web)
 
-**Decisão:** antes da versão nativa, foi publicada uma versão web com **conta própria**: usuário e senha, servidor Node + Express + SQLite. Ela atende ao pedido de que cada pessoa entre com seu usuário e senha e tenha as etapas salvas. Ela também serve de backend para o app Expo no futuro.
+**Decisão:** antes da versão nativa, foi publicada uma versão web com **conta própria**: e-mail ou telefone e senha, servidor Node + Express + Postgres (Supabase, esquema `cj`). Ela atende ao pedido de que cada pessoa entre com seu usuário e senha e tenha as etapas salvas. Ela também serve de backend para o app Expo no futuro.
 
 | Item | Onde | Observação |
 |---|---|---|
-| Cadastro, login, logout | `server/app.js` (`/api/auth/*`) | O usuário tem de 3 a 32 caracteres `[a-z0-9._-]` e a senha, no mínimo 8. São 8 tentativas por 15 min (por IP e usuário). |
+| Cadastro, login, logout | `server/app.js` (`/api/auth/*`) | O usuário é um e-mail ou telefone e a senha tem no mínimo 8 caracteres. São 8 tentativas por 15 min (por IP e usuário). |
 | Sessão | Cookie `cj_sess` com HttpOnly e SameSite=Lax | 30 dias, renovada com o uso. O banco guarda só o hash SHA-256 do token. |
 | Senhas | scrypt (N=16384, r=8, p=1), salt de 16 bytes | |
 | Troca de senha | `PUT /api/auth/password` | Desconecta os outros aparelhos. |
@@ -640,10 +640,10 @@ conhecendo-jesus/
 | Perfil e ajustes | `users.name`, `role` e `settings.fs` | |
 | Sem conexão | `web/app.js`: fila `cj52:pending:<usuário>` mais uma cópia local | A fila é enviada quando a conexão volta. |
 | Migração do protótipo | `POST /api/state/import` | Importa dados de `localStorage['cj52:v1']` sem apagar o que já está na conta. |
-| Testes | `tests/api.test.js` (16 testes) | Inclui isolamento entre usuários, CSRF, limite de tentativas e exclusão de conta. |
+| Testes | `tests/api.test.js` (25 testes) | Inclui isolamento entre usuários, CSRF, limite de tentativas e exclusão de conta. |
 
 Ainda não existe (próximos passos sugeridos, em ordem):
-1. Recuperação de senha. Hoje não há e-mail cadastrado. As opções são um campo de e-mail opcional com link de redefinição, ou um painel de administrador que gera uma senha temporária.
+1. Recuperação de senha e confirmação do e-mail ou telefone. As opções são um código enviado por e-mail ou SMS, ou um painel de administrador que gera uma senha temporária.
 2. Dupla (seção 3, v1.1): parear duas contas por código, com anotação do encontro compartilhada.
 3. Data de início por usuário: hoje o plano segue `meta.start` (18/12/2026) para todos. A data deve passar para `settings.startDate`, com as datas relativas descritas na seção 4.3.
 4. PWA: manifest e service worker para instalar o app e usá-lo offline.

@@ -6,7 +6,7 @@ Este é um app de discipulado de 52 semanas, feito para casais, para um discipul
 - estudos, encontros semanais e louvores;
 - espaço para anotações.
 
-Cada pessoa **entra com o próprio usuário e senha**. Ficam salvos na conta:
+Cada pessoa **entra com o próprio e-mail ou telefone e uma senha**. Ficam salvos na conta:
 - as leituras marcadas;
 - os encontros realizados;
 - as anotações;
@@ -24,31 +24,61 @@ npm start            # http://localhost:3000
 npm test             # testes automatizados da API
 ```
 
+Sem `DATABASE_URL`, o app usa um Postgres embutido (PGlite) gravado em `var/pgdata`: serve para experimentar no computador, sem afetar o banco de verdade.
+
+## Conectar ao Supabase
+
+Os dados ficam no projeto `conhecendo-jesus` do Supabase (região São Paulo), no esquema `cj`. O servidor conecta com o papel `cj_app`, que só enxerga esse esquema. As tabelas já foram criadas.
+
+1. **Senha do `cj_app`.** No painel do Supabase, abra o *SQL Editor* e defina uma senha nova, longa e só com letras e números:
+   ```sql
+   alter role cj_app password 'ESCOLHA-UMA-SENHA-LONGA';
+   ```
+2. **Endereço.** Em *Connect*, copie a conexão **Session pooler** e troque o usuário `postgres.<ref>` por `cj_app.<ref>` e a senha pela do passo 1:
+   ```
+   postgresql://cj_app.oyrhydbxflndjxznubhl:SENHA@aws-X-sa-east-1.pooler.supabase.com:5432/postgres
+   ```
+3. **Certificado.** Em *Database › Settings › SSL Configuration*, baixe o certificado (`prod-ca-2021.crt`). O app sempre verifica o certificado do servidor.
+4. **Rodar:**
+   ```bash
+   DATABASE_URL='postgresql://...' DATABASE_CA_CERT=./prod-ca-2021.crt npm start
+   ```
+
+Nunca grave a senha nem a `DATABASE_URL` no repositório.
+
 | Variável | Padrão | Para quê |
 |---|---|---|
+| `DATABASE_URL` | — | conexão do Postgres; **obrigatória** em produção |
+| `DATABASE_CA_CERT` | — | certificado do servidor: caminho do arquivo ou o próprio conteúdo PEM |
+| `PGLITE_DIR` | `var/pgdata` | pasta do banco local, quando não há `DATABASE_URL` |
 | `PORT` | `3000` | porta do servidor |
-| `DB_PATH` | `var/leitura.db` | arquivo do banco SQLite (precisa ficar num disco persistente) |
 | `NODE_ENV` | — | use `production` em produção: liga o cookie `Secure` e o HSTS (exige HTTPS) |
 | `TRUST_PROXY` | — | use `1` quando o app estiver atrás de um proxy ou balanceador (Render, Railway, Nginx) |
 
 ### Docker
 ```bash
 docker build -t conhecendo-jesus .
-docker run -p 3000:3000 -v cj-dados:/data conhecendo-jesus
+docker run -p 3000:3000 -e DATABASE_URL -e DATABASE_CA_CERT="$(cat prod-ca-2021.crt)" conhecendo-jesus
 ```
 
 ### Hospedagem
-O app roda em qualquer serviço que execute Node.js **com disco persistente**, como Render (com Disk), Railway (com Volume), Fly.io (com Volume) ou uma VPS.
-- Configure `NODE_ENV=production`, `TRUST_PROXY=1` e o `DB_PATH` apontando para o volume.
-- **Não** use serviços "serverless" sem disco (como as Functions da Vercel): o banco SQLite seria perdido a cada execução.
+O app roda em qualquer serviço que execute Node.js, como Render, Railway, Fly.io ou uma VPS. Os dados ficam no Supabase, então não é preciso disco persistente.
+- Configure `DATABASE_URL`, `DATABASE_CA_CERT`, `NODE_ENV=production` e `TRUST_PROXY=1`.
+- O limite de tentativas de login fica na memória do processo: rode uma única cópia do servidor.
+
+### Testar contra um Postgres de verdade
+```bash
+TEST_DATABASE_URL=postgresql://cj_app:senha@localhost:5432/postgres npm test
+```
+O banco de teste precisa ter o esquema `cj` e é **esvaziado** no começo; por isso os testes só aceitam um endereço local.
 
 ## Estrutura
 
 ```
-server/      API e servidor (Express + SQLite)
+server/      API e servidor (Express + Postgres)
   app.js       rotas: cadastro, login, sessão, progresso, anotações, importação
   security.js  senhas (scrypt), tokens, validações, limite de tentativas
-  db.js        banco e migrações
+  db.js        conexão com o Postgres e migrações
 web/         app (HTML + JS sem build) e conteúdo
   index.html, app.js
   data/content.json   todo o conteúdo das 52 semanas (gerado)
@@ -65,7 +95,7 @@ Todas as rotas ficam em `/api` e usam JSON. A sessão é guardada num cookie `cj
 
 | Método | Rota | Descrição |
 |---|---|---|
-| POST | `/auth/register` | `{username, password, name?, role?}`. Cria a conta e já entra. |
+| POST | `/auth/register` | `{username, password, name?, role?}`. `username` é um e-mail ou um telefone. Cria a conta e já entra. São até 20 tentativas por hora por rede. |
 | POST | `/auth/login` | `{username, password}`. Após 8 erros em 15 min, bloqueia temporariamente (429). |
 | POST | `/auth/logout` | Encerra a sessão. |
 | GET | `/me` | Usuário conectado. |
@@ -74,6 +104,8 @@ Todas as rotas ficam em `/api` e usam JSON. A sessão é guardada num cookie `cj
 | GET | `/state` | `{checks, notes, profile, settings}`. |
 | PATCH | `/state` | Grava só o que mudou: `{checks?: {d12: true}, notes?: {"s2_notas_0": "texto"}, profile?, settings?: {fs, lastRoute, lastAt}}`. Uma anotação vazia é apagada. |
 | POST | `/state/import` | Importa um backup ou os dados salvos no aparelho sem apagar o que já está na conta. |
+
+**Usuário:** e-mail (guardado em minúsculas) ou telefone. O telefone do Brasil vai com DDD e é guardado como `+5511987654321`, então `(11) 98765-4321` e `11987654321` são a mesma conta. De outros países, comece com `+`. O app **não confirma** que o e-mail ou o telefone é da pessoa (não envia código), e ainda não há recuperação de senha.
 
 Chaves usadas:
 - **Leituras e encontros:** `d1`…`d364` (leitura do tema), `nt1`…`nt364` (Novo Testamento) e `enc1`…`enc52` (encontro realizado).
