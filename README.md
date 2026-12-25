@@ -66,6 +66,17 @@ O app roda em qualquer serviço que execute Node.js, como Render, Railway, Fly.i
 - Configure `DATABASE_URL`, `DATABASE_CA_CERT`, `NODE_ENV=production` e `TRUST_PROXY=1`.
 - O limite de tentativas de login fica na memória do processo: rode uma única cópia do servidor.
 
+#### Vercel
+O projeto `conhecendo-jesus` na Vercel já está ligado a este repositório e publica o `Dockerfile` a cada push. Para o app funcionar, em *Settings*:
+- *Environment Variables*, no ambiente **Production** (assim as prévias de PR não mexem nos dados de verdade, e por isso elas não abrem):
+  - `DATABASE_URL` e `DATABASE_CA_CERT` (marque como sensíveis; o certificado pode ser colado inteiro);
+  - `PORT=3000` (sem ela a Vercel procura o app na porta 80);
+  - `TRUST_PROXY=1` (sem ela todos os visitantes parecem vir do mesmo lugar e dividem o limite de cadastros).
+- *Functions › Function Region*: **São Paulo (gru1)**, perto do banco.
+- Depois, faça um *Redeploy* e abra `/api/health`: deve responder `{"ok":true}`.
+
+A Vercel pode rodar mais de uma cópia do app; nesse caso o limite de tentativas de login vale por cópia, e fica mais fraco.
+
 ### Testar contra um Postgres de verdade
 ```bash
 TEST_DATABASE_URL=postgresql://cj_app:senha@localhost:5432/postgres npm test
