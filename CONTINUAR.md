@@ -25,7 +25,7 @@ Pronto e testado:
   - senhas com scrypt;
   - limite de tentativas (8 a cada 15 min por IP e usuário) e limite de cadastros (20 por hora por IP);
   - proteção contra CSRF (verifica `Origin` e exige JSON) e CSP sem scripts inline.
-- **Banco no Supabase** (projeto `conhecendo-jesus`, esquema `cj`, papel `cj_app`): tabelas criadas pela migração 1. Sem `DATABASE_URL`, o app usa um Postgres embutido (PGlite). Falta configurar a conexão onde o app for hospedado (README, "Conectar ao Supabase").
+- **Banco no Supabase** (projeto `conhecendo-jesus`, esquema `cj`, papel `cj_app`): tabelas criadas pela migração 1. Sem `DATABASE_URL`, o app usa um Postgres embutido (PGlite). No ar em https://conhecendo-jesus.vercel.app (projeto `conhecendo-jesus` na Vercel), com `DATABASE_URL` (Session pooler em `aws-0-sa-east-1`), `DATABASE_CA_CERT`, `PORT=3000` e `TRUST_PROXY=1` configurados só em Production. A produção atual saiu do branch `claude/loving-babbage-uf4fhh`; um push na `main` sem essas mudanças colocaria a versão antiga no ar.
 - **Tudo salvo na conta**:
   - leituras do tema (`d1`–`d364`) e do Novo Testamento (`nt1`–`nt364`);
   - encontros realizados (`enc1`–`enc52`);
