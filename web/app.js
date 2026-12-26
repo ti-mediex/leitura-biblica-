@@ -99,14 +99,14 @@ function showAuth(msg) {
   const last = ls.get("cj52:lastUser");
   $("#app").innerHTML = `<div class="authwrap">
     <p class="kicker">52 semanas a dois</p><h1>Conhecendo Jesus</h1>
-    <p class="sub">${reg ? "Crie sua conta. Cada pessoa tem a sua: assim suas leituras e anotações ficam guardadas e aparecem em qualquer aparelho." : "Entre com seu usuário e senha para continuar de onde parou."}</p>
+    <p class="sub">${reg ? "Crie sua conta. Cada pessoa tem a sua: assim suas leituras e anotações ficam guardadas e aparecem em qualquer aparelho." : "Entre com seu e-mail ou telefone e sua senha para continuar de onde parou."}</p>
     <div class="tabs" role="tablist"><button type="button" data-auth="login" class="${reg ? "" : "on"}">Entrar</button><button type="button" data-auth="register" class="${reg ? "on" : ""}">Criar conta</button></div>
     ${msg ? `<p class="note" role="status">${esc(msg)}</p>` : ""}
     <form id="authform" class="card" novalidate>
       ${reg ? `<label class="lbl" for="a-name">Seu nome</label><input type="text" id="a-name" autocomplete="name" maxlength="60" required>` : ""}
-      <label class="lbl" for="a-user">Usuário</label>
-      <input type="text" id="a-user" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="32" required value="${!reg && last ? esc(last.username) : ""}">
-      ${reg ? `<p class="hint">De 3 a 32 caracteres: letras minúsculas, números, ponto, hífen ou sublinhado.</p>` : ""}
+      <label class="lbl" for="a-user">E-mail ou telefone</label>
+      <input type="text" id="a-user" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="254" required value="${!reg && last ? esc(last.username) : ""}">
+      ${reg ? `<p class="hint">Exemplo: nome@email.com ou (11) 98765-4321. Telefone sempre com DDD; de fora do Brasil, comece com + e o código do país.</p>` : ""}
       <label class="lbl" for="a-pass">Senha</label>
       <input type="password" id="a-pass" autocomplete="${reg ? "new-password" : "current-password"}" required>
       ${reg ? `<p class="hint">Pelo menos 8 caracteres.</p><label class="lbl" for="a-pass2">Repita a senha</label><input type="password" id="a-pass2" autocomplete="new-password" required>
@@ -118,13 +118,15 @@ function showAuth(msg) {
     <p class="hint">Esqueceu a senha? Por enquanto, peça ao responsável pelo app na sua igreja para redefinir.</p></div>`;
   $("#back").hidden = true;
 }
+// Mostra o telefone do jeito que a pessoa escreve; e-mail fica como está.
+const showLogin = u => u.replace(/^\+55(\d{2})(\d{4,5})(\d{4})$/, "($1) $2-$3");
 const ROLE_OPTS = [["casal", "Em casal"], ["discipulador", "Como discipulador(a)"], ["discipulo", "Como discípulo(a)"], ["sozinho", "Sozinho(a)"]];
 
 async function submitAuth() {
   const reg = AUTH_MODE === "register", err = $("#autherr"), btn = $("#a-go");
-  const username = $("#a-user").value.trim().toLowerCase(), password = $("#a-pass").value;
+  const username = $("#a-user").value.trim(), password = $("#a-pass").value;
   err.textContent = "";
-  if (!username || !password) { err.textContent = "Preencha usuário e senha."; return; }
+  if (!username || !password) { err.textContent = "Preencha o e-mail ou telefone e a senha."; return; }
   if (reg) {
     if (password.length < 8) { err.textContent = "A senha precisa ter pelo menos 8 caracteres."; return; }
     if (password !== $("#a-pass2").value) { err.textContent = "As duas senhas não são iguais."; return; }
@@ -174,7 +176,7 @@ function viewHoje() {
   const wn = Math.ceil(i / 7), w = C.weeks[wn - 1], d = w.days[(i - 1) % 7];
   const pct = Math.round(totalDone() / 364 * 100);
   const old = oldLocalData(), last = S.settings.lastRoute;
-  const first = (S.profile.name || USER?.username || "").split(" ")[0];
+  const first = (S.profile.name || "").split(" ")[0];
   return `<p class="kicker">${first ? "Olá, " + esc(first) + " · " : ""}${before ? "O plano começa em " + fmtLong(C.meta.start) : after ? "Plano concluído: louvado seja Deus!" : "Hoje · dia " + i + " de 364"}</p>
   ${old ? `<div class="box y"><h4>Anotações deste aparelho</h4><p>Encontramos ${old.n} anotação(ões) e ${old.c} leitura(s) marcadas neste aparelho antes de você criar a conta. Quer levar tudo para a sua conta? Nada do que já está na conta será apagado.</p><div class="row"><button class="pri" id="imp-yes">Importar para minha conta</button><button id="imp-no">Agora não</button></div></div>` : ""}
   ${last && last !== "hoje" && routeLabel(last) ? `<a class="card cont" href="#${esc(last)}"><span class="kicker">Continuar de onde parei</span><strong>${esc(routeLabel(last))}</strong><span class="hint">${S.settings.lastAt ? "Última visita: " + new Date(S.settings.lastAt).toLocaleString("pt-BR", {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"}) : ""}</span></a>` : ""}
@@ -308,13 +310,13 @@ const APX = {
 };
 
 function viewMais() {
-  return `<h1>Mais</h1><div class="grid"><a class="wk" href="#ajustes"><strong>Minha conta e ajustes</strong><span>${esc(USER ? "@" + USER.username : "")} · nome, senha, letra, backup, sair</span></a>${Object.entries(APX).map(([k, [t]]) => `<a class="wk" href="#apx-${k}"><strong>${esc(t)}</strong></a>`).join("")}</div>
+  return `<h1>Mais</h1><div class="grid"><a class="wk" href="#ajustes"><strong>Minha conta e ajustes</strong><span>${esc(USER ? showLogin(USER.username) : "")} · nome, senha, letra, backup, sair</span></a>${Object.entries(APX).map(([k, [t]]) => `<a class="wk" href="#apx-${k}"><strong>${esc(t)}</strong></a>`).join("")}</div>
   <p style="font-size:.85em;color:var(--mut);margin-top:24px">${esc(C.meta.bible)}. ${esc(C.meta.tradition)}. Links de música abrem a busca no Spotify; vídeos abrem a busca no YouTube.</p>`;
 }
 
 function viewAjustes() {
   return `<h1>Minha conta e ajustes</h1>
-  <div class="card"><p class="kicker">Conectado como @${esc(USER.username)}</p>
+  <div class="card"><p class="kicker">Conectado como ${esc(showLogin(USER.username))}</p>
   <label class="lbl" for="pname">Seu nome</label><input type="text" id="pname" maxlength="60" value="${esc(S.profile.name)}">
   <label class="lbl" for="prole">Como você usa o livro</label><select id="prole">${ROLE_OPTS.map(([v,l]) => `<option value="${v}" ${S.profile.role === v ? "selected" : ""}>${l}</option>`).join("")}</select>
   <p class="lbl">Tamanho da letra</p><div class="row">${[["0.9","Menor"],["1","Normal"],["1.15","Maior"],["1.3","Muito grande"]].map(([v,l]) => `<button data-fs="${v}" class="${String(S.settings.fs) === v ? "pri" : ""}">${l}</button>`).join("")}</div>

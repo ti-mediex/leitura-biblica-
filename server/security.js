@@ -25,7 +25,9 @@ const newToken = () => crypto.randomBytes(32).toString('base64url');
 const tokenHash = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
 
 // ---- validação ----
-const USERNAME_RE = /^[a-z0-9][a-z0-9._-]{2,31}$/;
+const EMAIL_RE = /^[a-z0-9._%+'-]+@([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/;
+// Telefone do Brasil sem o 55: DDD mais celular (9 dígitos) ou fixo (8 dígitos).
+const BR_PHONE_RE = /^[1-9][1-9](9\d{8}|[2-5]\d{7})$/;
 const NOTE_KEY_RE = /^s([1-9]|[1-4]\d|5[0-2])_(d[1-7]_(meditacao|nt)|encontro|notas_[0-3])$/;
 const CHECK_KEY_RE = /^((d|nt)([1-9]\d{0,2})|enc([1-9]|[1-4]\d|5[0-2]))$/;
 const ROUTE_RE = /^[a-z0-9-]{1,40}$/;
@@ -39,9 +41,28 @@ function validCheckKey(k) {
   return k.startsWith('enc') ? n <= 52 : n <= 364;
 }
 
-function normalizeUsername(u) {
-  return String(u ?? '').trim().toLowerCase();
+// O usuário é um e-mail ou um telefone. Devolve a forma única que vai para o banco
+// (e-mail em minúsculas; telefone como +5511987654321) ou null se não for válido.
+function normalizeLogin(raw) {
+  const s = String(raw ?? '').trim();
+  if (s.length > 254) return null;
+  if (s.includes('@')) {
+    const email = s.toLowerCase();
+    return EMAIL_RE.test(email) ? email : null;
+  }
+  if (!/^\+?[\d\s().-]+$/.test(s)) return null;
+  let d = s.replace(/\D/g, '');
+  if (s.startsWith('+')) {
+    if (d.startsWith('55')) return BR_PHONE_RE.test(d.slice(2)) ? `+${d}` : null;
+    return /^[1-9]\d{7,14}$/.test(d) ? `+${d}` : null; // outros países
+  }
+  d = d.replace(/^0/, '');
+  if ((d.length === 12 || d.length === 13) && d.startsWith('55')) d = d.slice(2);
+  return BR_PHONE_RE.test(d) ? `+55${d}` : null;
 }
+
+// O Postgres não aceita o caractere nulo em texto.
+const cleanText = (v) => v.replace(/\u0000/g, '');
 
 // ---- limite de tentativas (memória do processo) ----
 class RateLimiter {
@@ -60,6 +81,6 @@ class RateLimiter {
 
 module.exports = {
   hashPassword, verifyPassword, DUMMY_HASH, newToken, tokenHash,
-  USERNAME_RE, NOTE_KEY_RE, ROUTE_RE, ROLES, FONT_SCALES, LIMITS,
-  validCheckKey, normalizeUsername, RateLimiter,
+  NOTE_KEY_RE, ROUTE_RE, ROLES, FONT_SCALES, LIMITS,
+  validCheckKey, normalizeLogin, cleanText, RateLimiter,
 };

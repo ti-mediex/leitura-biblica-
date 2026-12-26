@@ -14,3 +14,31 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Prepara o banco como no Supabase: papel restrito e esquema próprio.
+      - run: psql -v ON_ERROR_STOP=1 -c "CREATE ROLE cj_app LOGIN PASSWORD 'ci'" -c "CREATE SCHEMA cj" -c "GRANT USAGE, CREATE ON SCHEMA cj TO cj_app"
+        env:
+          PGHOST: localhost
+          PGUSER: postgres
+          PGPASSWORD: ci
+      - run: npm test
+        env:
+          TEST_DATABASE_URL: postgresql://cj_app:ci@localhost:5432/postgres
