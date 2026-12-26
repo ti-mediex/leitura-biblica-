@@ -161,7 +161,10 @@ const dayIndex = () => { const s = parseD(C.meta.start); return Math.round((toda
 
 const verses = vs => { let last = null; return vs.map(([c,v,t]) => { const ch = c !== last && (v === 1 || last !== null) ? `<span class="ch">${c}</span>` : ""; last = c; return `${ch}<sup>${v}</sup>${esc(t)} `; }).join(""); };
 const link = (ref, url) => url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(ref)}</a>` : esc(ref);
-const song = (s, label) => `<a class="chip sp" href="${esc(s.url)}" target="_blank" rel="noopener">▶ ${label ? esc(label)+": " : ""}${esc(s.title)}${s.artist ? " — " + esc(s.artist) : s.kind === "hino" ? " (hino)" : ""}</a>`;
+// ▶ abre o vídeo certo no YouTube; ⌕ abre uma busca (quando não há um vídeo conferido).
+const isSearch = url => url.includes("/results?");
+const ytIcon = url => isSearch(url) ? "⌕" : "▶";
+const song = (s, label) => `<a class="chip sp" href="${esc(s.url)}" target="_blank" rel="noopener">${ytIcon(s.url)} ${label ? esc(label)+": " : ""}${esc(s.title)}${s.artist ? " — " + esc(s.artist) : s.kind === "hino" ? " (hino)" : ""}</a>`;
 const box = (cls, title, html) => `<div class="box ${cls}"><h4>${esc(title)}</h4>${html}</div>`;
 const note = (id, label, rows=4) => `<label class="lbl" for="n-${id}">${esc(label)}</label><textarea id="n-${id}" data-note="${id}" rows="${rows}" placeholder="Escreva aqui…">${esc(S.notes[id] || "")}</textarea><div class="saved" id="sv-${id}"></div>`;
 const chk = (id, label) => `<label class="check"><input type="checkbox" data-chk="${id}" ${S.checks[id] ? "checked" : ""}> ${esc(label)}</label>`;
@@ -215,10 +218,10 @@ function viewEstudo(w) {
   return weekHead(w, "") +
   box("y", "Versículo para memorizar", `<p class="verse mem" id="mem">“${esc(w.keyVerse.text)}”</p><p class="ref">${link(w.keyVerse.ref, w.keyVerse.url)}</p><div class="row" style="justify-content:center"><button id="memb">Treinar memorização</button></div>`) +
   box("g", "Louvor da semana", `<p>Para ouvir durante a semana:</p>${w.music.week.map(s => song(s)).join("")}<p>No encontro: abram com ${song(w.music.open)} e encerrem com ${song(w.music.close)}</p>`) +
-  box("r", "Para assistir", w.videos.map(v => `<a class="chip yt" href="${esc(v.url)}" target="_blank" rel="noopener">▶ ${esc(v.channel)}: ${esc(v.query.replace(v.channel, "").trim())}</a>`).join("") + `<p style="font-size:.85em;color:var(--mut)">Abre a busca no YouTube com o tema; escolha o vídeo do canal indicado.</p>`) +
+  box("r", "Para assistir", w.videos.map(v => `<a class="chip yt" href="${esc(v.url)}" target="_blank" rel="noopener">${ytIcon(v.url)} ${esc(v.channel)}: ${esc(v.query.replace(v.channel, "").trim())}</a>`).join("") + (w.videos.some(v => isSearch(v.url)) ? `<p style="font-size:.85em;color:var(--mut)">Os itens com ⌕ abrem uma busca no YouTube: escolha o vídeo do canal indicado.</p>` : "")) +
   box("o", "Para quem está começando", `<p>${rich(w.beginner)}</p>`) +
   `<h2>Para começar</h2>${w.intro.map(p => `<p>${rich(p)}</p>`).join("")}` +
-  box("p", "Vozes da Igreja", `<p class="verse" style="text-align:left">“${esc(w.quote.text)}”</p><p class="ui" style="font-size:12px;color:var(--mut)">${esc(w.quote.author)}</p><p>${esc(w.quote.note)}</p>`) +
+  box("p", "Vozes da Igreja", `<p class="verse" style="text-align:left">“${esc(w.quote.text)}”</p><p class="ui" style="font-size:.8125rem;color:var(--mut)">${esc(w.quote.author)}</p><p>${esc(w.quote.note)}</p>`) +
   (w.box ? box("w", w.box.title, `<p>${rich(w.box.text)}</p>`) : "") +
   box("", "Palavras para entender", w.terms.map(t => `<p><b>${esc(t.term)}:</b> ${rich(t.def)}</p>`).join("")) +
   box("y", "Uma ilustração do dia a dia", `<p>${rich(w.illustration)}</p>`) +
@@ -311,7 +314,7 @@ const APX = {
 
 function viewMais() {
   return `<h1>Mais</h1><div class="grid"><a class="wk" href="#ajustes"><strong>Minha conta e ajustes</strong><span>${esc(USER ? showLogin(USER.username) : "")} · nome, senha, letra, backup, sair</span></a>${Object.entries(APX).map(([k, [t]]) => `<a class="wk" href="#apx-${k}"><strong>${esc(t)}</strong></a>`).join("")}</div>
-  <p style="font-size:.85em;color:var(--mut);margin-top:24px">${esc(C.meta.bible)}. ${esc(C.meta.tradition)}. Links de música abrem a busca no Spotify; vídeos abrem a busca no YouTube.</p>`;
+  <p style="font-size:.85em;color:var(--mut);margin-top:24px">${esc(C.meta.bible)}. ${esc(C.meta.tradition)}. Louvores e vídeos abrem no YouTube.</p>`;
 }
 
 function viewAjustes() {
@@ -488,7 +491,8 @@ addEventListener("popstate", () => { const h = (location.hash || "#hoje").slice(
 
 // ---------------------------------------------------------------- load
 async function loadContent() {
-  const r = await fetch("data/content.json"); const total = +r.headers.get("Content-Length") || 0;
+  // "no-cache": sempre confere se há conteúdo novo antes de usar a cópia do aparelho.
+  const r = await fetch("data/content.json", {cache: "no-cache"}); const total = +r.headers.get("Content-Length") || 0;
   const rd = r.body.getReader(); const parts = []; let got = 0;
   for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); got += value.length; const p = $("#prog"); if (p) p.textContent = total ? Math.round(got / total * 100) + "%" : Math.round(got / 1024) + " KB"; }
   const buf = new Uint8Array(got); let o = 0; for (const p of parts) { buf.set(p, o); o += p.length; }

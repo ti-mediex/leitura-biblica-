@@ -167,7 +167,7 @@ def louvor_semana(n):
     return box([P(f"<b>Para ouvir durante a semana</b> (nas leituras, no carro, antes de dormir): {song(sem[0])} &nbsp;&nbsp; {song(sem[1])}", body_l),
                 Spacer(1, 3),
                 P(f"<b>No encontro de sexta:</b> abram cantando {song(ab)} e encerrem com {song(fim)}.", body_l),
-                P("<font size='8.5' color='#7A7A7A'>Toque no título: o Spotify abre já com a música pesquisada.</font>", body_l)],
+                P("<font size='8.5' color='#7A7A7A'>Toque no título: o YouTube abre na música.</font>", body_l)],
                colors.HexColor("#EAF7EE"), GREEN, title="LOUVOR DA SEMANA", title_color=colors.HexColor("#14833B"))
 
 def louvor_encontro(n):
@@ -367,7 +367,7 @@ A(P("<b>1. Leitura do tema</b> (10 a 20 versículos, em média): escolhida para 
 A(fig("nt_plano", width=FW))
 A(P("O que há em cada semana", h2))
 for t in ["<b>Versículo para memorizar</b> e <b>a semana em um olhar</b>, com as 14 leituras e quadradinhos para marcar.",
-          "<b>Louvor da semana</b> (Spotify) e <b>Para assistir</b> (vídeos da semana no YouTube).",
+          "<b>Louvor da semana</b> (YouTube) e <b>Para assistir</b> (vídeos da semana no YouTube).",
           "<b>Para quem está começando</b>, <b>Para começar</b> (o ensino da semana), <b>Vozes da Igreja</b> (uma citação de um grande mestre da fé), <b>Palavras para entender</b> e <b>Uma ilustração do dia a dia</b>.",
           "<b>Mapas, diagramas e tabelas</b>, <b>Para aprofundar</b> (doutrina reformada) e <b>Da história da Igreja</b>.",
           "<b>Conexões Antigo ↔ Novo Testamento</b>, com os versículos já impressos.",
@@ -390,7 +390,7 @@ A(B.grid(["Passo", "O que fazer", "Pergunta-guia"], [
 A(P("Roteiro do encontro de sexta (cerca de 1h20)", h2))
 A(B.grid(["Tempo", "Momento", "Como fazer"], [
  ["5 min", "Chegada", "Antes de abrir o livro, cada um responde: “Como você está, de verdade, nesta semana?”. Quem ouve não aconselha, só ouve."],
- ["5 min", "Louvor de abertura", "Cantem juntos a música de abertura indicada na semana (o link abre no Spotify; acompanhem a letra)."],
+ ["5 min", "Louvor de abertura", "Cantem juntos a música de abertura indicada na semana (o link abre no YouTube; acompanhem a letra)."],
  ["5 min", "Abertura", "Quem conduz nesta semana faz uma oração curta (ou lê o Salmo 119.18: “Desvenda os meus olhos...”)."],
  ["5 min", "Versículo-chave", "Cada um recita o versículo de memória. Ajudem-se; esquecer não é falhar."],
  ["15 min", "O que Deus me mostrou", "Cada um compartilha uma ou duas anotações. Fala primeiro quem tem menos tempo de fé."],
@@ -403,7 +403,7 @@ A(B.grid(["Tempo", "Momento", "Como fazer"], [
  [20 * mm, 40 * mm, FW - 60 * mm], bold_first=True))
 A(P("<i>Se faltar tempo, encurtem as perguntas, não o louvor, o exercício nem a oração.</i>", small))
 A(KeepTogether(box([P("<b>O melhor momento para cantar é no começo e no fim.</b> No começo, logo depois da conversa de chegada, o louvor tira o foco do dia corrido e coloca os dois diante de Deus: “Entrai pelas portas dele com ações de graças” (Salmo 100.4). É o mesmo movimento do culto reformado, que começa com adoração antes da Palavra. No fim, depois da oração, um hino envia vocês de volta à semana com o coração cheio, como Jesus e os discípulos depois da Ceia: “tendo cantado um hino, saíram” (Mateus 26.30). No meio, a conversa fica livre para a Palavra. Durante a semana, ouçam as duas músicas indicadas enquanto leem, meditam ou se deslocam: “falando entre vós em salmos, hinos e cânticos espirituais” (Efésios 5.19; Colossenses 3.16).", body),
-                    P("Cada semana traz quatro músicas: <b>uma para abrir o encontro</b> (geralmente um hino conhecido, fácil de cantar a dois), <b>uma para encerrar</b> e <b>duas para ouvir durante a semana</b>, todas ligadas ao tema. Os links abrem a pesquisa da música diretamente no Spotify. Dica: criem uma playlist colaborativa “Conhecendo Jesus 52 semanas” e adicionem as músicas semana a semana. A lista completa está no apêndice K.", body),
+                    P("Cada semana traz quatro músicas: <b>uma para abrir o encontro</b> (geralmente um hino conhecido, fácil de cantar a dois), <b>uma para encerrar</b> e <b>duas para ouvir durante a semana</b>, todas ligadas ao tema. Os links abrem a música no YouTube. Dica: criem uma playlist colaborativa “Conhecendo Jesus 52 semanas” e adicionem as músicas semana a semana. A lista completa está no apêndice K.", body),
                     P("<font size='9' color='#7A7A7A'>Os hinos históricos foram escolhidos por sua riqueza doutrinária; os cânticos contemporâneos, por letras fiéis às Escrituras. Os intérpretes vêm de igrejas com tradições diferentes: cantem com discernimento, prestando atenção à letra.</font>", body_l)],
                    colors.HexColor("#EAF7EE"), GREEN, title="LOUVOR: QUANDO E POR QUÊ", title_color=colors.HexColor("#14833B"))))
 A(P("Combinados do casal", h2))
@@ -522,8 +522,8 @@ A(KeepTogether([P("Onde cada tema aparece nas confissões", h2),
    grid(["Tema", "Semanas", "CFW cap.", "CFB 1689 cap."], AP.CONFISSOES + [["O Evangelho e o alcance da sua graça", "17, 46", "—", "20"]],
         [FW - 84 * mm, 34 * mm, 24 * mm, 26 * mm], bold_first=True)]))
 A(PageBreak())
-app_head("apK", "K · Playlist do ano: louvor semana a semana", "Apêndice K — Playlist do ano (Spotify)")
-A(P("Toque em qualquer título para abrir a música no Spotify. Sugestão: montem juntos uma playlist colaborativa com estas músicas.", body))
+app_head("apK", "K · Playlist do ano: louvor semana a semana", "Apêndice K — Playlist do ano (YouTube)")
+A(P("Toque em qualquer título para abrir a música no YouTube. Sugestão: montem juntos uma playlist colaborativa com estas músicas.", body))
 rows = []
 for wk in range(1, 53):
     ab, fim, sem = MU.PLANO[wk]
@@ -559,7 +559,7 @@ extra = [["Tabela: os Dez Mandamentos", 8], ["Tabela: o Tabernáculo aponta para
          ["Tabela: o Pai Nosso como roteiro", 23], ["Tabela: o que Jesus faria? (situações)", 30], ["Tabela: a armadura de Deus", 47], ["Tabela: do Jardim à Cidade", 50]]
 rows += [[f'<a href="#wk{n}" color="#1F3A5F">{t}</a>', f'<a href="#wk{n}" color="#2B2B2B">Semana {n}</a>'] for t, n in extra]
 rows += [['<a href="#planont" color="#1F3A5F">Plano de leitura do Novo Testamento</a>', "Início"],
-         ['<a href="#apK" color="#1F3A5F">Playlist do ano (Spotify)</a>', "Apêndice K"],
+         ['<a href="#apK" color="#1F3A5F">Playlist do ano (YouTube)</a>', "Apêndice K"],
          ['<a href="#apA" color="#1F3A5F">Tabela: profecias cumpridas em Jesus</a>', "Apêndice A"],
          ['<a href="#apB" color="#1F3A5F">Tabela: os “Eu Sou” de Jesus</a>', "Apêndice B"],
          ['<a href="#apC" color="#1F3A5F">Tabela: as parábolas</a>', "Apêndice C"], ['<a href="#apD" color="#1F3A5F">Tabela: os milagres</a>', "Apêndice D"],

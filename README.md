@@ -137,7 +137,7 @@ Chaves usadas:
 - **Texto bíblico:** Bíblia Livre (BLIVRE), © Diego Santos, Mario Sérgio e Marco Teles, fev. 2018, licença CC BY 4.0 Brasil.
 - **Catecismo e confissões:** Breve Catecismo e confissões reformadas de domínio público; a tradução do Catecismo é própria.
 - **Figuras:** produção própria.
-- **Músicas e vídeos:** o app apenas faz links para Spotify e YouTube.
+- **Músicas e vídeos:** o app apenas faz links para o YouTube.
 
 ## Regerar o conteúdo
 ```bash

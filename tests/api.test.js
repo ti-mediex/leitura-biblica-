@@ -300,8 +300,12 @@ test('serve o app com cabeçalhos de segurança', async () => {
   assert.equal(r.headers.get('x-frame-options'), 'DENY');
   const j = await fetch(base + '/data/content.json');
   assert.equal(j.status, 200);
+  assert.equal(j.headers.get('cache-control'), 'no-cache', 'quem abre o link precisa receber o conteúdo novo');
   const content = await j.json();
   assert.equal(content.weeks.length, 52);
+  const links = content.weeks.flatMap((w) => [w.music.open, w.music.close, ...w.music.week, ...w.videos].map((x) => x.url));
+  const youtube = /^https:\/\/www\.youtube\.com\/(watch\?v=[\w-]{11}|results\?search_query=[^&\s]+)$/;
+  assert.deepEqual(links.filter((u) => !youtube.test(u)), [], 'louvores e vídeos abrem no YouTube');
 });
 
 test('o cadastro limita também as tentativas com e-mail já usado', async () => {

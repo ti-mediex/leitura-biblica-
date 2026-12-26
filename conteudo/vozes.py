@@ -1,5 +1,5 @@
 # Vozes da Igreja: citações de autores e documentos de domínio público (tradução livre para este livro).
-from urllib.parse import quote
+import links_youtube as LY
 V = {
  1: ("O que não foi assumido não foi curado; mas o que está unido a Deus, esse é salvo.", "Gregório de Nazianzo (séc. IV), Carta 101", "Por isso Jesus precisou ser homem por inteiro: Ele assumiu tudo o que somos (menos o pecado) para curar tudo o que somos."),
  2: ("Não busco entender para crer; creio para entender.", "Anselmo de Cantuária (1078), Proslógio 1", "A fé não desliga a mente: ela abre a porta para entender. Lemos a Bíblia confiando em Deus, e o entendimento vem."),
@@ -111,4 +111,4 @@ VID = {
 }
 
 def yt(q):
-    return "https://www.youtube.com/results?search_query=" + quote(q)
+    return LY.link("videos", q, q)

@@ -295,7 +295,8 @@ async function createApp(opts = {}) {
   app.use(express.static(webDir, {
     index: 'index.html',
     setHeaders(res, file) {
-      if (/[\\/](data|img)[\\/]/.test(file)) res.set('Cache-Control', 'public, max-age=86400');
+      // O conteúdo (textos e links) é sempre conferido; só as figuras ficam guardadas.
+      if (/[\\/]img[\\/]/.test(file)) res.set('Cache-Control', 'public, max-age=86400');
       else res.set('Cache-Control', 'no-cache');
     },
   }));
