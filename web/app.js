@@ -30,7 +30,8 @@ async function api(method, url, body) {
 
 function setStatus(kind, msg) {
   const txt = {ok: "✓ Salvo na sua conta", saving: "Salvando…", offline: "Sem conexão: salvo no aparelho", error: msg || "Não foi possível salvar"}[kind] || "";
-  const el = $("#sync"); if (el) { el.textContent = USER ? txt : ""; el.dataset.kind = kind; }
+  const short = {ok: "✓", saving: "…", offline: "⚠ Sem rede", error: "⚠ Não salvo"}[kind] || "";
+  const el = $("#sync"); if (el) { el.innerHTML = USER && txt ? `<span class="full">${esc(txt)}</span><span class="short" aria-hidden="true">${short}</span>` : ""; el.dataset.kind = kind; }
   if (lastNote) { const sv = document.getElementById("sv-" + lastNote); if (sv) sv.textContent = txt; }
 }
 
@@ -78,7 +79,7 @@ async function startSession(user) {
   Object.assign(S.checks, PEND.checks); Object.assign(S.notes, PEND.notes);
   if (PEND.profile) Object.assign(S.profile, PEND.profile); if (PEND.settings) Object.assign(S.settings, PEND.settings);
   ls.set(cacheKey(), S); applyFs(); IDX = null;
-  document.body.classList.remove("auth");
+  document.body.classList.remove("auth"); resetSair(); $("#sair").hidden = false;
   CUR = (location.hash || "").slice(1) || "hoje"; if (CUR === "entrar") CUR = "hoje";
   render(); setStatus(OFFLINE ? "offline" : "ok");
   if (!pendEmpty(PEND)) flush();
@@ -94,7 +95,7 @@ function oldLocalData() {
 // ---------------------------------------------------------------- tela de entrada
 let AUTH_MODE = "login";
 function showAuth(msg) {
-  document.body.classList.add("auth");
+  document.body.classList.add("auth"); resetSair(); $("#sair").hidden = true;
   const reg = AUTH_MODE === "register";
   const last = ls.get("cj52:lastUser");
   $("#app").innerHTML = `<div class="authwrap">
@@ -142,8 +143,31 @@ async function submitAuth() {
   }
 }
 
-async function logout(force) {
-  if (!force) { await flush(); if (!pendEmpty(PEND)) { const b = $("#logout"); if (b) { b.textContent = "Há alterações não enviadas. Tocar de novo sai mesmo assim"; b.dataset.force = "1"; } return; } }
+// "Sair" no topo: o primeiro toque pede confirmação, para ninguém sair sem querer.
+let sairTimer = null;
+function resetSair() {
+  clearTimeout(sairTimer);
+  const b = $("#sair"); b.textContent = "Sair"; delete b.dataset.sure; delete b.dataset.force;
+}
+async function sair() {
+  const b = $("#sair");
+  if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "Confirmar"; sairTimer = setTimeout(resetSair, 5000); return; }
+  clearTimeout(sairTimer);
+  if (!b.dataset.force) {
+    b.disabled = true;
+    commitTyping();
+    while (flushing) await new Promise(ok => setTimeout(ok, 100));
+    await flush();
+    b.disabled = false;
+    if (!USER) return;                                   // a sessão acabou durante o envio
+    if (!pendEmpty(PEND)) {
+      b.dataset.force = "1"; b.textContent = "Sair assim mesmo"; sairTimer = setTimeout(resetSair, 10000);
+      showError("Há alterações ainda não enviadas. Se sair agora, elas serão perdidas."); window.scrollTo(0, 0); return;
+    }
+  }
+  await logout();
+}
+async function logout() {
   try { await api("POST", "/auth/logout", {}); } catch (e) {}
   ls.del(cacheKey()); ls.del(pendKey());
   USER = null; S = blank(); PEND = emptyPend(); IDX = null; STACK.length = 0; applyFs();
@@ -312,33 +336,44 @@ const APX = {
   "como-usar": ["Como usar", () => `<h2>Carta pastoral</h2>${C.front.letter.map(p => `<p>${rich(p)}</p>`).join("")}<h2>O caminho de Jesus</h2><p>${esc(C.front.method)}</p><h2>Combinados do casal</h2><ol>${C.front.agreements.map(a => `<li>${esc(a)}</li>`).join("")}</ol>`],
 };
 
+const MAIS = [
+  ["Para estudar", ["como-usar", "versiculos", "catecismo", "confissoes", "glossario"]],
+  ["A vida de Jesus", ["profecias", "eu-sou", "parabolas", "milagres", "mapas"]],
+  ["Para ouvir e ler", ["playlist", "livros"]],
+];
+
 function viewMais() {
-  return `<h1>Mais</h1><div class="grid"><a class="wk" href="#ajustes"><strong>Minha conta e ajustes</strong><span>${esc(USER ? showLogin(USER.username) : "")} · nome, senha, letra, backup, sair</span></a>${Object.entries(APX).map(([k, [t]]) => `<a class="wk" href="#apx-${k}"><strong>${esc(t)}</strong></a>`).join("")}</div>
+  const card = (href, title, sub) => `<a class="wk" href="#${href}"><strong>${esc(title)}</strong>${sub ? `<span class="hint">${esc(sub)}</span>` : ""}</a>`;
+  return `<h1>Mais</h1>
+  <h2>Minha conta</h2><div class="grid">${card("ajustes", "Minha conta e ajustes", `${showLogin(USER.username)} · nome, letra, senha, backup`)}</div>
+  ${MAIS.map(([title, keys]) => `<h2>${title}</h2><div class="grid">${keys.map(k => card("apx-" + k, APX[k][0])).join("")}</div>`).join("")}
   <p style="font-size:.85em;color:var(--mut);margin-top:24px">${esc(C.meta.bible)}. ${esc(C.meta.tradition)}. Louvores e vídeos abrem no YouTube.</p>`;
 }
 
 function viewAjustes() {
-  return `<h1>Minha conta e ajustes</h1>
-  <div class="card"><p class="kicker">Conectado como ${esc(showLogin(USER.username))}</p>
+  return `<div class="narrow"><a class="chip" href="#mais">‹ Mais</a>
+  <h1>Minha conta e ajustes</h1>
+  <div class="card"><h2 style="margin-top:0">Meus dados</h2><p class="kicker">Conectado como ${esc(showLogin(USER.username))}</p>
   <label class="lbl" for="pname">Seu nome</label><input type="text" id="pname" maxlength="60" value="${esc(S.profile.name)}">
-  <label class="lbl" for="prole">Como você usa o livro</label><select id="prole">${ROLE_OPTS.map(([v,l]) => `<option value="${v}" ${S.profile.role === v ? "selected" : ""}>${l}</option>`).join("")}</select>
-  <p class="lbl">Tamanho da letra</p><div class="row">${[["0.9","Menor"],["1","Normal"],["1.15","Maior"],["1.3","Muito grande"]].map(([v,l]) => `<button data-fs="${v}" class="${String(S.settings.fs) === v ? "pri" : ""}">${l}</button>`).join("")}</div>
-  <div class="row" style="margin-top:14px"><button id="logout">Sair da conta</button></div></div>
+  <label class="lbl" for="prole">Como você usa o livro</label><select id="prole">${ROLE_OPTS.map(([v,l]) => `<option value="${v}" ${S.profile.role === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
 
-  <div class="card"><h2 style="margin-top:0">Trocar senha</h2>
+  <div class="card"><h2 style="margin-top:0">Tamanho da letra</h2><div class="row" role="group" aria-label="Tamanho da letra">${[["0.9","Menor"],["1","Normal"],["1.15","Maior"],["1.3","Muito grande"]].map(([v,l]) => `<button data-fs="${v}" class="${String(S.settings.fs) === v ? "pri" : ""}" aria-pressed="${String(S.settings.fs) === v}">${l}</button>`).join("")}</div></div>
+
+  <details class="card"><summary>Trocar senha</summary>
   <label class="lbl" for="pw-cur">Senha atual</label><input type="password" id="pw-cur" autocomplete="current-password">
   <label class="lbl" for="pw-new">Nova senha (mínimo 8 caracteres)</label><input type="password" id="pw-new" autocomplete="new-password">
   <label class="lbl" for="pw-new2">Repita a nova senha</label><input type="password" id="pw-new2" autocomplete="new-password">
   <p class="err" id="pw-msg" role="status"></p><button class="pri" id="pw-go">Trocar senha</button>
-  <p class="hint">Ao trocar a senha, você sai automaticamente dos outros aparelhos.</p></div>
+  <p class="hint">Ao trocar a senha, você sai automaticamente dos outros aparelhos.</p></details>
 
-  <div class="card"><h2 style="margin-top:0">Cópia de segurança</h2><p>Tudo já fica salvo na sua conta. Se quiser uma cópia extra, copie o backup e guarde em lugar seguro. Para trazer anotações de um backup antigo, cole abaixo: nada do que está na conta será apagado.</p>
+  <details class="card"><summary>Cópia de segurança</summary><p>Tudo já fica salvo na sua conta. Se quiser uma cópia extra, copie o backup e guarde em lugar seguro. Para trazer anotações de um backup antigo, cole abaixo: nada do que está na conta será apagado.</p>
   <div class="row"><button class="pri" id="bkcopy">Copiar backup</button><span class="saved" id="bkmsg"></span></div>
-  <textarea id="bkin" rows="4" placeholder="Cole aqui um backup para importar"></textarea><div class="row"><button id="bkload">Importar backup</button><input type="file" id="bkfile" accept=".json,.txt"></div></div>
+  <label class="lbl" for="bkin">Backup para importar</label><textarea id="bkin" rows="4" placeholder="Cole aqui um backup para importar"></textarea><div class="row"><button id="bkload">Importar backup</button><input type="file" id="bkfile" accept=".json,.txt" aria-label="Arquivo de backup"></div></details>
 
-  <div class="card danger"><h2 style="margin-top:0">Apagar conta</h2><p>Apaga sua conta, suas leituras marcadas e todas as suas anotações, de forma definitiva. Não dá para desfazer.</p>
+  <details class="card danger"><summary>Apagar conta</summary><p>Apaga sua conta, suas leituras marcadas e todas as suas anotações, de forma definitiva. Não dá para desfazer.</p>
   <label class="lbl" for="del-pass">Digite sua senha para confirmar</label><input type="password" id="del-pass" autocomplete="current-password">
-  <p class="err" id="del-msg" role="status"></p><button id="del-go">Apagar minha conta e meus dados</button></div>`;
+  <p class="err" id="del-msg" role="status"></p><button id="del-go">Apagar minha conta e meus dados</button></details>
+  <p class="hint">Para sair da conta, use o botão <b>Sair</b> no alto da tela, à direita.</p></div>`;
 }
 
 let IDX = null;
@@ -411,16 +446,19 @@ function render() {
 }
 
 // ---------------------------------------------------------------- events
-const timers = {};
+// O que acabou de ser digitado espera um instante antes de ir para a fila; commitTyping() não deixa nada para trás.
+const timers = {}, typing = {};
+const later = (key, ms, fn) => { clearTimeout(timers[key]); typing[key] = fn; timers[key] = setTimeout(() => { delete typing[key]; fn(); }, ms); };
+const commitTyping = () => Object.keys(typing).forEach(k => { const fn = typing[k]; clearTimeout(timers[k]); delete typing[k]; fn(); });
 document.addEventListener("input", e => {
   const t = e.target;
   if (t.dataset.note) {
     const k = t.dataset.note; S.notes[k] = t.value; IDX = null; lastNote = k;
     const sv = document.getElementById("sv-" + k); if (sv) sv.textContent = "Salvando…";
-    clearTimeout(timers[k]); timers[k] = setTimeout(() => queue({notes: {[k]: S.notes[k]}}), 400);
+    later(k, 400, () => queue({notes: {[k]: S.notes[k]}}));
   }
   if (t.id === "q") runSearch(t.value);
-  if (t.id === "pname") { S.profile.name = t.value; clearTimeout(timers.pname); timers.pname = setTimeout(() => { if (S.profile.name.trim()) queue({profile: {name: S.profile.name.trim()}}); }, 600); }
+  if (t.id === "pname") { S.profile.name = t.value; later("pname", 600, () => { if (S.profile.name.trim()) queue({profile: {name: S.profile.name.trim()}}); }); }
 });
 document.addEventListener("change", e => {
   const t = e.target;
@@ -464,7 +502,7 @@ function act(e) {
   if (b.id === "back") { back(); return true; }
   if (b.dataset.go) { go(b.dataset.go); return true; }
   if (b.dataset.auth) { AUTH_MODE = b.dataset.auth; showAuth(); return true; }
-  if (b.id === "logout") { logout(!!b.dataset.force); return true; }
+  if (b.id === "sair") { sair(); return true; }
   if (b.id === "pw-go") { changePassword(); return true; }
   if (b.id === "del-go") { deleteAccount(); return true; }
   if (b.id === "imp-yes") { const o = oldLocalData(); if (o) importData(o.d).then(() => { ls.set("cj52:v1:handled", true); render(); }, err => alertBox(err)); return true; }
@@ -478,7 +516,8 @@ function act(e) {
   }
   return true;
 }
-function alertBox(err) { const el = document.createElement("p"); el.className = "err"; el.textContent = err.status ? err.message : "Sem conexão. Tente de novo."; $("#app").prepend(el); }
+function showError(msg) { const el = document.createElement("p"); el.className = "err"; el.setAttribute("role", "alert"); el.textContent = msg; $("#app").prepend(el); }
+const alertBox = err => showError(err.status ? err.message : "Sem conexão. Tente de novo.");
 document.addEventListener("click", e => { act(e); });
 let T0 = null;
 document.addEventListener("touchstart", e => { const t = e.touches[0]; T0 = {x: t.clientX, y: t.clientY, el: e.target}; }, {passive: true});

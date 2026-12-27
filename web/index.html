@@ -19,7 +19,7 @@ h1{font-size:clamp(1.75rem,1.2rem + 2.8vw,2.75rem);line-height:1.08;margin:.1em 
 a{color:var(--navy)}p{margin:.5em 0}
 button{font-size:.9375rem;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px 14px;min-height:44px;cursor:pointer}
 button.pri{background:var(--navy);color:var(--bg);border-color:var(--navy)}
-button:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button:focus-visible,summary:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 textarea,input[type=text],input[type=search],input[type=password],select{width:100%;font:max(16px,1.0625rem)/1.5 "Crimson Text",Georgia,serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 textarea{min-height:6rem;resize:vertical;background-image:repeating-linear-gradient(transparent 0 calc(1.75em - 1px),var(--line) calc(1.75em - 1px) 1.75em);line-height:1.75em}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -28,21 +28,23 @@ textarea{min-height:6rem;resize:vertical;background-image:repeating-linear-gradi
 <body>
 <style>
 .top{position:sticky;top:0;z-index:5;background:var(--navy);color:var(--bg)}
-.top .in{max-width:1100px;margin:auto;display:flex;align-items:center;gap:14px;padding:10px 16px}
-.top b{font:600 1rem Poppins,sans-serif;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .in{max-width:1280px;margin:auto;display:flex;align-items:center;gap:12px;padding:10px 16px}
+.top b{font:600 1rem Poppins,sans-serif;flex:1 0 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #back{background:transparent;color:var(--bg);border-color:rgba(255,255,255,.4);padding:6px 12px;min-height:44px;flex:none}
 #back[hidden]{display:none}
 a,button,label,.wk{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:rgba(156,122,18,.25)}
-.top nav{display:flex;gap:4px}
+.top nav{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px}
 .top nav a{display:flex;align-items:center;min-height:44px;color:var(--bg);text-decoration:none;font-size:.875rem;padding:4px 10px;border-radius:8px;white-space:nowrap}
 .top nav a.on{background:rgba(255,255,255,.16)}
+/* "Sair" fica sempre no canto superior direito. */
+#sair{flex:none;background:transparent;color:var(--bg);border-color:rgba(255,255,255,.4);padding:6px 12px;min-width:44px}
 .bot{display:none}
 main{max-width:1100px;margin:auto;padding:16px clamp(12px,4vw,24px) calc(7rem + env(safe-area-inset-bottom))}
-@media(max-width:900px){.top nav{display:none}.bot{display:flex;position:fixed;bottom:0;left:0;right:0;z-index:6;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+@media(max-width:900px){.top nav{display:none}.top b{flex:1 1 0}.bot{display:flex;position:fixed;bottom:0;left:0;right:0;z-index:6;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 .bot a{flex:1;min-width:0;min-height:52px;text-align:center;text-decoration:none;white-space:nowrap;color:var(--mut);font:500 min(.75rem,3.6vw) Poppins,sans-serif;padding:8px 0 10px}.bot a.on{color:var(--navy)}.bot a span{display:block;font-size:1.25rem;line-height:1.2}}
 </style>
-<header class="top"><div class="in"><button id="back" hidden aria-label="Voltar">‹ Voltar</button><b>Conhecendo Jesus<span class="long"> · 52 semanas</span></b><span id="sync" class="sync" aria-live="polite"></span>
-<nav id="tnav"><a href="#hoje">Hoje</a><a href="#semanas">Semanas</a><a href="#nt">Novo Testamento</a><a href="#encontro">Encontro</a><a href="#mais">Mais</a><a href="#busca">Buscar</a></nav></div></header>
+<header class="top"><div class="in"><button id="back" hidden aria-label="Voltar">‹<span class="word"> Voltar</span></button><b>Conhecendo Jesus<span class="long"> · 52 semanas</span></b><span id="sync" class="sync" aria-live="polite"></span>
+<nav id="tnav"><a href="#hoje">Hoje</a><a href="#semanas">Semanas</a><a href="#nt">Novo Testamento</a><a href="#encontro">Encontro</a><a href="#mais">Mais</a><a href="#busca">Buscar</a></nav><button id="sair" type="button" hidden>Sair</button></div></header>
 <nav class="bot" id="bnav"><a href="#hoje"><span>☀</span>Hoje</a><a href="#semanas"><span>☰</span>Semanas</a><a href="#nt"><span>✚</span>NT</a><a href="#busca"><span>⌕</span>Buscar</a><a href="#mais"><span>⋯</span>Mais</a></nav>
 
 <style>
@@ -78,9 +80,15 @@ figure{margin:14px 0;text-align:center}figure img{max-width:100%;border-radius:1
 .big{font:700 clamp(2.5rem,9vw,4rem)/1 Poppins,sans-serif;color:var(--navy)}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .saved{font:500 .75rem Poppins,sans-serif;color:var(--olive);min-height:14px}
-.sync{font:500 .75rem Poppins,sans-serif;opacity:.85;white-space:nowrap}.sync[data-kind=offline],.sync[data-kind=error]{color:#ffd88a;opacity:1}
-@media(max-width:600px){.top .long{display:none}.top b{font-size:.875rem}}
+.sync{font:500 .75rem Poppins,sans-serif;opacity:.85;white-space:nowrap}.sync .short{display:none}.sync[data-kind=offline],.sync[data-kind=error]{color:#ffd88a;opacity:1}
+@media(max-width:1279px){.top .long{display:none}}
+@media(max-width:900px){.sync .short{display:inline}.sync .full{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+@media(max-width:600px){.top .in{gap:8px;padding:8px 12px}.top b{font-size:min(.875rem,4.2vw)}#back{min-width:44px}#back .word{display:none}}
 body.auth .top nav,body.auth .bot,body.auth .sync{display:none}
+.narrow{max-width:720px;margin:auto}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:10px;font:600 1.05rem Poppins,sans-serif;color:var(--navy);list-style:none}
+summary::-webkit-details-marker{display:none}summary::after{content:"＋"}details[open]>summary::after{content:"－"}
+details.card{padding-top:8px;padding-bottom:8px}details[open].card{padding-bottom:16px}
 .authwrap{max-width:440px;margin:24px auto}.authwrap .tabs button{flex:1}
 .wide{width:100%;margin-top:14px}.hint{font-size:.88em;color:var(--mut);margin:4px 0}
 .err{color:var(--wine);font:500 .875rem Poppins,sans-serif;min-height:18px;margin:8px 0 0}
