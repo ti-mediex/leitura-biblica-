@@ -157,7 +157,7 @@ Papéis técnicos:
 1. **As datas são relativas.** O `content.json` traz datas absolutas do plano original (início em 2026-12-18), mas o app deve calcular tudo a partir de `dayOfYear` (1 a 364) e da `startDate` do usuário ou da dupla:
    `data(dia) = startDate + (dayOfYear - 1)`
    `encontro(semana) = startDate + 7 × semana`
-   A `startDate` precisa ser uma sexta-feira. Se não for, o app oferece a próxima sexta.
+   O dia da semana da `startDate` é o dia do encontro (sexta por padrão); o app avança a data escolhida até esse dia.
 2. **Datas litúrgicas.** No plano original a semana 15 ("A Cruz") e a semana 16 caem na Semana Santa e na Páscoa de 2027. Se a dupla começar em outra data, o app mostra um aviso discreto nessas semanas ("Este tema foi pensado para a Páscoa; ele vale em qualquer época"). Não há reordenação automática no MVP.
 3. **O conteúdo não fica no banco.** O conteúdo fica em memória a partir do JSON, que é imutável e versionado. O SQLite guarda apenas dados do usuário e o índice de busca.
 4. **IDs estáveis.** As chaves das anotações (`s{semana}_d{dia}_meditacao` etc.) são as mesmas do protótipo, para que backups do protótipo possam ser importados no app.

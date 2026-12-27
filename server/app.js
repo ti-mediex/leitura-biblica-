@@ -217,6 +217,8 @@ async function createApp(opts = {}) {
       if (s.fs != null) { if (!S.FONT_SCALES.includes(s.fs)) return { error: 'Tamanho de letra inválido.' }; clean.fs = s.fs; }
       if (s.lastRoute != null) { if (!S.ROUTE_RE.test(s.lastRoute)) return { error: 'Etapa inválida.' }; clean.lastRoute = s.lastRoute; }
       if (s.lastAt != null) { if (!Number.isFinite(s.lastAt)) return { error: 'Data inválida.' }; clean.lastAt = Math.trunc(s.lastAt); }
+      if (s.start != null) { if (!S.validDay(s.start)) return { error: 'Data de início inválida.' }; clean.start = s.start; }
+      if (s.reading != null) { if (!S.READING_MODES.includes(s.reading)) return { error: 'Modo de leitura inválido.' }; clean.reading = s.reading; }
       out.settings = clean;
     }
     return out;

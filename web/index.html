@@ -19,8 +19,8 @@ h1{font-size:clamp(1.75rem,1.2rem + 2.8vw,2.75rem);line-height:1.08;margin:.1em 
 a{color:var(--navy)}p{margin:.5em 0}
 button{font-size:.9375rem;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px 14px;min-height:44px;cursor:pointer}
 button.pri{background:var(--navy);color:var(--bg);border-color:var(--navy)}
-button:focus-visible,summary:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-textarea,input[type=text],input[type=search],input[type=password],select{width:100%;font:max(16px,1.0625rem)/1.5 "Crimson Text",Georgia,serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+button:focus-visible,select:focus-visible,summary:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+textarea,input[type=text],input[type=search],input[type=password],input[type=date],select{width:100%;font:max(16px,1.0625rem)/1.5 "Crimson Text",Georgia,serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 textarea{min-height:6rem;resize:vertical;background-image:repeating-linear-gradient(transparent 0 calc(1.75em - 1px),var(--line) calc(1.75em - 1px) 1.75em);line-height:1.75em}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -86,6 +86,7 @@ figure{margin:14px 0;text-align:center}figure img{max-width:100%;border-radius:1
 @media(max-width:600px){.top .in{gap:8px;padding:8px 12px}.top b{font-size:min(.875rem,4.2vw)}#back{min-width:44px}#back .word{display:none}}
 body.auth .top nav,body.auth .bot,body.auth .sync{display:none}
 .narrow{max-width:720px;margin:auto}
+select,input[type=date]{min-height:44px}
 summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:10px;font:600 1.05rem Poppins,sans-serif;color:var(--navy);list-style:none}
 summary::-webkit-details-marker{display:none}summary::after{content:"＋"}details[open]>summary::after{content:"－"}
 details.card{padding-top:8px;padding-bottom:8px}details[open].card{padding-bottom:16px}

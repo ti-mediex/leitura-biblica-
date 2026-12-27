@@ -81,6 +81,7 @@ async function startSession(user) {
   ls.set(cacheKey(), S); applyFs(); IDX = null;
   document.body.classList.remove("auth"); resetSair(); $("#sair").hidden = false;
   CUR = (location.hash || "").slice(1) || "hoje"; if (CUR === "entrar") CUR = "hoje";
+  if (!S.settings.start && !OFFLINE) CUR = "plano";          // no primeiro acesso, a pessoa monta o plano
   render(); setStatus(OFFLINE ? "offline" : "ok");
   if (!pendEmpty(PEND)) flush();
 }
@@ -177,11 +178,23 @@ async function logout() {
 
 const pad = n => String(n).padStart(2, "0");
 const WD = ["dom","seg","ter","qua","qui","sex","sáb"], MES = ["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
-const parseD = iso => { const [y,m,d] = iso.split("-").map(Number); return new Date(y, m-1, d); };
+const parseD = x => { if (x instanceof Date) return x; const [y,m,d] = x.split("-").map(Number); return new Date(y, m-1, d); };
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const isoLocal = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const fmt = iso => { const d = parseD(iso); return `${WD[d.getDay()]} ${pad(d.getDate())}/${pad(d.getMonth()+1)}`; };
 const fmtLong = iso => { const d = parseD(iso); return `${d.getDate()} ${MES[d.getMonth()]} ${d.getFullYear()}`; };
 const today = () => { const t = new Date(); return new Date(t.getFullYear(), t.getMonth(), t.getDate()); };
-const dayIndex = () => { const s = parseD(C.meta.start); return Math.round((today() - s) / 864e5) + 1; };
+// ---------------------------------------------------------------- plano de cada pessoa
+// Tudo é calculado a partir do dia de início escolhido; o dia da semana dele é o dia do encontro.
+const DIAS = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
+const READ_OPTS = [["completo", "Estudo e Novo Testamento"], ["estudo", "Só o estudo do dia"], ["encontro", "Só o encontro da semana"]];
+const startDate = () => parseD(S.settings.start || C.meta.start);
+const reading = () => S.settings.reading || "completo";
+const dateOfDay = k => addDays(startDate(), k - 1);
+const weekStart = n => addDays(startDate(), 7 * (n - 1)), weekEnd = n => addDays(startDate(), 7 * n - 1), meetingDate = n => addDays(startDate(), 7 * n);
+const dayIndex = () => Math.round((today() - startDate()) / 864e5) + 1;
+// A semana do próximo encontro; no próprio dia do encontro, ainda é a que termina hoje.
+const meetingWeek = () => Math.max(1, Math.ceil((Math.min(Math.max(dayIndex(), 1), 364) - 1) / 7));
 
 const verses = vs => { let last = null; return vs.map(([c,v,t]) => { const ch = c !== last && (v === 1 || last !== null) ? `<span class="ch">${c}</span>` : ""; last = c; return `${ch}<sup>${v}</sup>${esc(t)} `; }).join(""); };
 const link = (ref, url) => url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(ref)}</a>` : esc(ref);
@@ -192,45 +205,56 @@ const song = (s, label) => `<a class="chip sp" href="${esc(s.url)}" target="_bla
 const box = (cls, title, html) => `<div class="box ${cls}"><h4>${esc(title)}</h4>${html}</div>`;
 const note = (id, label, rows=4) => `<label class="lbl" for="n-${id}">${esc(label)}</label><textarea id="n-${id}" data-note="${id}" rows="${rows}" placeholder="Escreva aqui…">${esc(S.notes[id] || "")}</textarea><div class="saved" id="sv-${id}"></div>`;
 const chk = (id, label) => `<label class="check"><input type="checkbox" data-chk="${id}" ${S.checks[id] ? "checked" : ""}> ${esc(label)}</label>`;
-const weekProg = w => { let n = 0; w.days.forEach(d => { if (S.checks["d" + d.dayOfYear]) n++; if (S.checks["nt" + d.dayOfYear]) n++; }); return Math.round(n / 14 * 100); };
+const weekProg = w => {
+  if (reading() === "encontro") return S.checks["enc" + w.n] ? 100 : 0;
+  const nt = reading() === "completo"; let n = 0;
+  w.days.forEach(d => { if (S.checks["d" + d.dayOfYear]) n++; if (nt && S.checks["nt" + d.dayOfYear]) n++; });
+  return Math.round(n / (nt ? 14 : 7) * 100);
+};
 const totalDone = () => Object.keys(S.checks).filter(k => /^d\d+$/.test(k) && S.checks[k]).length;
 const ntDone = () => Object.keys(S.checks).filter(k => /^nt\d+$/.test(k) && S.checks[k]).length;
+const encDone = () => Object.keys(S.checks).filter(k => /^enc\d+$/.test(k) && S.checks[k]).length;
 const figure = f => { const F = C.figures[f]; return F ? `<figure><img loading="lazy" src="${esc(F.file)}" alt="${esc(F.title)}"><figcaption>${esc(F.caption || F.title)}</figcaption></figure>` : ""; };
 
 // ---------------------------------------------------------------- views
 function viewHoje() {
   let i = dayIndex(); const before = i < 1, after = i > 364; i = Math.min(Math.max(i, 1), 364);
-  const wn = Math.ceil(i / 7), w = C.weeks[wn - 1], d = w.days[(i - 1) % 7];
-  const pct = Math.round(totalDone() / 364 * 100);
+  const mode = reading(), mw = meetingWeek(), meetingToday = !before && !after && dayIndex() === 7 * mw + 1;
+  const wn = Math.ceil(i / 7), d = C.weeks[wn - 1].days[(i - 1) % 7], w = C.weeks[(mode === "encontro" ? mw : wn) - 1];
+  const pct = Math.round(mode === "encontro" ? encDone() / 52 * 100 : totalDone() / 364 * 100);
+  const done = mode === "encontro" ? `${encDone()} de 52 encontros realizados` : `${totalDone()} de 364 leituras do tema` + (mode === "completo" ? ` · ${ntDone()} de 364 do Novo Testamento` : "");
   const old = oldLocalData(), last = S.settings.lastRoute;
   const first = (S.profile.name || "").split(" ")[0];
-  return `<p class="kicker">${first ? "Olá, " + esc(first) + " · " : ""}${before ? "O plano começa em " + fmtLong(C.meta.start) : after ? "Plano concluído: louvado seja Deus!" : "Hoje · dia " + i + " de 364"}</p>
+  return `<p class="kicker">${first ? "Olá, " + esc(first) + " · " : ""}${before ? "O plano começa em " + fmtLong(startDate()) : after ? "Plano concluído: louvado seja Deus!" : "Hoje · dia " + i + " de 364"}</p>
   ${old ? `<div class="box y"><h4>Anotações deste aparelho</h4><p>Encontramos ${old.n} anotação(ões) e ${old.c} leitura(s) marcadas neste aparelho antes de você criar a conta. Quer levar tudo para a sua conta? Nada do que já está na conta será apagado.</p><div class="row"><button class="pri" id="imp-yes">Importar para minha conta</button><button id="imp-no">Agora não</button></div></div>` : ""}
   ${last && last !== "hoje" && routeLabel(last) ? `<a class="card cont" href="#${esc(last)}"><span class="kicker">Continuar de onde parei</span><strong>${esc(routeLabel(last))}</strong><span class="hint">${S.settings.lastAt ? "Última visita: " + new Date(S.settings.lastAt).toLocaleString("pt-BR", {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"}) : ""}</span></a>` : ""}
   <div class="hero"><div class="card">
-    <p class="kicker">Semana ${w.n} · ${esc(w.title)}</p><h1>${esc(d.theme.title)}</h1>
-    <p class="sub">${fmt(d.date)} · ${esc(d.theme.ref)} e ${esc(d.nt.ref)}</p>
-    <div class="row"><a href="#semana-${w.n}-dia-${d.index}"><button class="pri">Ler as leituras de hoje</button></a><a href="#semana-${w.n}"><button>Estudo da semana</button></a></div>
+    ${mode === "encontro" ? `<p class="kicker">Semana ${w.n}</p><h1>${esc(w.title)}</h1>
+    <p class="sub">${esc(w.subtitle)}</p>
+    <div class="row"><a href="#semana-${w.n}-encontro"><button class="pri">Preparar o encontro</button></a><a href="#semana-${w.n}"><button>Estudo da semana</button></a></div>`
+    : `<p class="kicker">Semana ${w.n} · ${esc(w.title)}</p><h1>${esc(d.theme.title)}</h1>
+    <p class="sub">${fmt(dateOfDay(i))} · ${esc(d.theme.ref)}${mode === "completo" ? " e " + esc(d.nt.ref) : ""}</p>
+    <div class="row"><a href="#semana-${w.n}-dia-${d.index}"><button class="pri">Ler as leituras de hoje</button></a><a href="#semana-${w.n}"><button>Estudo da semana</button></a></div>`}
     ${box("n", "Versículo da semana", `<p class="verse">“${esc(w.keyVerse.text)}”</p><p class="ref">${esc(w.keyVerse.ref)}</p>`)}
   </div><div class="card">
-    <p class="kicker">Seu caminho</p><div class="big">${pct}%</div><p>${totalDone()} de 364 leituras do tema · ${ntDone()} de 364 do Novo Testamento</p>
+    <p class="kicker">Seu caminho</p><div class="big">${pct}%</div><p>${done}</p>
     <div class="bar"><i style="width:${pct}%"></i></div>
-    <p style="margin-top:14px"><b>Próximo encontro:</b> sexta-feira, ${fmtLong(w.meeting)}</p>
-    <div class="row"><a href="#semana-${w.n}-encontro"><button>Preparar o encontro</button></a></div>
+    <p style="margin-top:14px"><b>${meetingToday ? "O encontro é hoje:" : "Próximo encontro:"}</b> ${DIAS[startDate().getDay()]}, ${fmtLong(meetingDate(mw))}</p>
+    <div class="row"><a href="#semana-${mw}-encontro"><button>${meetingToday ? "Abrir o encontro de hoje" : "Preparar o encontro"}</button></a></div>
     ${box("g", "Louvor da semana", w.music.week.map(s => song(s)).join(""))}
   </div></div>
   ${box("o", "Para quem está começando", `<p>${rich(w.beginner)}</p>`)}`;
 }
 
 function viewSemanas() {
-  return `<h1>As 52 semanas</h1><p class="sub">Toque em uma semana para abrir. A barra mostra as leituras marcadas.</p>` +
+  return `<h1>As 52 semanas</h1><p class="sub">Toque em uma semana para abrir. A barra mostra ${reading() === "encontro" ? "os encontros realizados" : "as leituras marcadas"}.</p>` +
     C.units.map(u => `<h2>Unidade ${u.n} · ${esc(u.title)}</h2><p>${esc(u.description)}</p><div class="grid">` +
-      C.weeks.filter(w => w.unit === u.n).map(w => `<a class="wk" href="#semana-${w.n}"><small>Semana ${w.n} · ${fmt(w.start)} a ${fmt(w.end)}</small><strong>${esc(w.title)}</strong><span>${esc(w.subtitle)}</span><div class="bar"><i style="width:${weekProg(w)}%"></i></div></a>`).join("") + `</div>`).join("");
+      C.weeks.filter(w => w.unit === u.n).map(w => `<a class="wk" href="#semana-${w.n}"><small>Semana ${w.n} · ${fmt(weekStart(w.n))} a ${fmt(weekEnd(w.n))}</small><strong>${esc(w.title)}</strong><span>${esc(w.subtitle)}</span><div class="bar"><i style="width:${weekProg(w)}%"></i></div></a>`).join("") + `</div>`).join("");
 }
 
 function weekHead(w, tab) {
   const tabs = [["", "Estudo"], ["dias", "Leituras"], ["encontro", "Encontro"], ["notas", "Anotações"]];
-  return `<p class="kicker">Semana ${w.n} · Unidade ${w.unit}: ${esc(C.units[w.unit-1].title)}</p><h1>${esc(w.title)}</h1><p class="sub">${esc(w.subtitle)} · leituras ${fmt(w.start)} a ${fmt(w.end)} · encontro ${fmtLong(w.meeting)}</p>
+  return `<p class="kicker">Semana ${w.n} · Unidade ${w.unit}: ${esc(C.units[w.unit-1].title)}</p><h1>${esc(w.title)}</h1><p class="sub">${esc(w.subtitle)} · leituras ${fmt(weekStart(w.n))} a ${fmt(weekEnd(w.n))} · encontro ${fmtLong(meetingDate(w.n))}</p>
   <div class="tabs">${tabs.map(([k, l]) => `<a href="#semana-${w.n}${k ? "-" + k : ""}"><button class="${tab === k ? "on" : ""}">${l}</button></a>`).join("")}</div>
   <div class="row" style="justify-content:space-between">${w.n > 1 ? `<a href="#semana-${w.n-1}${tab ? "-" + tab : ""}">‹ Semana ${w.n-1}</a>` : "<span></span>"}${w.n < 52 ? `<a href="#semana-${w.n+1}${tab ? "-" + tab : ""}">Semana ${w.n+1} ›</a>` : ""}</div>`;
 }
@@ -258,22 +282,28 @@ function viewEstudo(w) {
 
 function viewDia(w, d) {
   const k = d.dayOfYear;
-  return `<div class="day"><p class="kicker">Dia ${d.index} · ${fmt(d.date)} · dia ${k} de 364</p>
+  return `<div class="day"><p class="kicker">Dia ${d.index} · ${fmt(dateOfDay(k))} · dia ${k} de 364</p>
   <h3>Leitura do tema · ${link(d.theme.ref, d.theme.url)} — <i>${esc(d.theme.title)}</i></h3>
   <div class="scr">${verses(d.theme.verses)}</div>
   ${box("y", "Para entender o texto", `<p>${esc(d.theme.commentary)}</p>`)}
   <p style="color:var(--olive);font-weight:600">Para meditar: ${esc(d.theme.question)}</p>
   ${note(`s${w.n}_d${d.index}_meditacao`, "Minha resposta", 3)}
   ${chk("d" + k, "Concluí a leitura do tema")}
-  <h3 style="color:var(--wine)">Novo Testamento em um ano · ${link(d.nt.ref, d.nt.url)}</h3>
-  <div class="scr">${verses(d.nt.verses)}</div>
+  ${ntBlock(w, d)}</div>`;
+}
+// No plano "completo" a leitura do Novo Testamento fica aberta; nos outros, fica recolhida (nada é retirado).
+function ntBlock(w, d) {
+  const k = d.dayOfYear;
+  const body = `<div class="scr">${verses(d.nt.verses)}</div>
   ${note(`s${w.n}_d${d.index}_nt`, "Um versículo ou frase que marcou você hoje", 2)}
-  ${chk("nt" + k, "Concluí a leitura do Novo Testamento")}</div>`;
+  ${chk("nt" + k, "Concluí a leitura do Novo Testamento")}`;
+  return reading() === "completo" ? `<h3 style="color:var(--wine)">Novo Testamento em um ano · ${link(d.nt.ref, d.nt.url)}</h3>${body}`
+    : `<details class="card"><summary>Novo Testamento (opcional) · ${esc(d.nt.ref)}</summary><p>${link(d.nt.ref, d.nt.url)}</p>${body}</details>`;
 }
 
 function viewDias(w, only) {
   const list = only ? [w.days[only - 1]] : w.days;
-  return weekHead(w, "dias") + `<div class="tabs">${w.days.map(d => `<a href="#semana-${w.n}-dia-${d.index}"><button class="${only === d.index ? "on" : ""}">${fmt(d.date)}</button></a>`).join("")}<a href="#semana-${w.n}-dias"><button class="${!only ? "on" : ""}">Todos</button></a></div>` + list.map(d => viewDia(w, d)).join("");
+  return weekHead(w, "dias") + `<div class="tabs">${w.days.map(d => `<a href="#semana-${w.n}-dia-${d.index}"><button class="${only === d.index ? "on" : ""}">${fmt(dateOfDay(d.dayOfYear))}</button></a>`).join("")}<a href="#semana-${w.n}-dias"><button class="${!only ? "on" : ""}">Todos</button></a></div>` + list.map(d => viewDia(w, d)).join("");
 }
 
 function viewEncontro(w) {
@@ -303,7 +333,7 @@ function viewNT() {
   const i = dayIndex();
   return `<h1>Novo Testamento em 364 dias</h1><p class="sub">${ntDone()} de 364 leituras concluídas. Os Evangelhos vêm primeiro; o texto completo de cada dia está na leitura da semana.</p>` +
     Array.from({length: 52}, (_, k) => `<div class="card"><p class="kicker">Semana ${k+1} · ${esc(C.weeks[k].title)}</p>` +
-      C.ntPlan.slice(k*7, k*7+7).map(p => `<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line)">${chk("nt" + p.day, `${fmt(p.date)} · ${p.ref}${p.day === i ? "  (hoje)" : ""}`)}<a href="#semana-${k+1}-dia-${(p.day-1)%7+1}">ler</a></div>`).join("") + `</div>`).join("");
+      C.ntPlan.slice(k*7, k*7+7).map(p => `<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line)">${chk("nt" + p.day, `${fmt(dateOfDay(p.day))} · ${p.ref}${p.day === i ? "  (hoje)" : ""}`)}<a href="#semana-${k+1}-dia-${(p.day-1)%7+1}">ler</a></div>`).join("") + `</div>`).join("");
 }
 
 // Descreve uma etapa (rota) para o cartão "Continuar de onde parei".
@@ -319,7 +349,7 @@ function routeLabel(r) {
 }
 const SAVE_ROUTE = /^(semana-|apx-)/;
 
-function encontroAtual() { const i = Math.min(Math.max(dayIndex(), 1), 364); return "semana-" + Math.ceil(i / 7) + "-encontro"; }
+function encontroAtual() { return "semana-" + meetingWeek() + "-encontro"; }
 
 const APX = {
   "glossario": ["Glossário", a => a.glossary.map(g => `<p><b>${esc(g.term)}.</b> ${rich(g.def)}</p>`).join("")],
@@ -345,9 +375,43 @@ const MAIS = [
 function viewMais() {
   const card = (href, title, sub) => `<a class="wk" href="#${href}"><strong>${esc(title)}</strong>${sub ? `<span class="hint">${esc(sub)}</span>` : ""}</a>`;
   return `<h1>Mais</h1>
-  <h2>Minha conta</h2><div class="grid">${card("ajustes", "Minha conta e ajustes", `${showLogin(USER.username)} · nome, letra, senha, backup`)}</div>
+  <h2>Minha conta</h2><div class="grid">${card("plano", "Meu plano de estudos", `Semana 1 em ${fmtLong(startDate())} · encontro: ${DIAS[startDate().getDay()]}`)}${card("ajustes", "Minha conta e ajustes", `${showLogin(USER.username)} · nome, letra, senha, backup`)}</div>
   ${MAIS.map(([title, keys]) => `<h2>${title}</h2><div class="grid">${keys.map(k => card("apx-" + k, APX[k][0])).join("")}</div>`).join("")}
   <p style="font-size:.85em;color:var(--mut);margin-top:24px">${esc(C.meta.bible)}. ${esc(C.meta.tradition)}. Louvores e vídeos abrem no YouTube.</p>`;
+}
+
+function viewPlano() {
+  const start = S.settings.start ? startDate() : nextWeekday(today(), 5);
+  const opts = (list, on) => list.map(([v, l]) => `<option value="${v}" ${String(on) === String(v) ? "selected" : ""}>${l}</option>`).join("");
+  return `<div class="narrow"><h1>Monte o seu plano</h1>
+  <p class="sub">Escolha como e quando estudar. Dá para mudar depois, em Mais, e o que você já marcou continua marcado.</p>
+  <div class="card">
+  <label class="lbl" for="pl-role">Com quem você estuda</label><select id="pl-role">${opts(ROLE_OPTS, S.profile.role)}</select>
+  <label class="lbl" for="pl-reading">Quanto ler por dia</label><select id="pl-reading">${opts(READ_OPTS, reading())}</select>
+  <label class="lbl" for="pl-day">Dia do encontro</label><select id="pl-day">${opts(DIAS.map((d, n) => [n, d]), start.getDay())}</select>
+  <label class="lbl" for="pl-start">Começar a semana 1 em</label><input type="date" id="pl-start" min="2020-01-01" max="2099-12-31" value="${isoLocal(start)}">
+  <p class="note" id="pl-preview" role="status">${planText(start)}</p>
+  <p class="hint">Cada semana de leitura começa no dia do encontro e vai até a véspera do próximo. Natal e Páscoa podem cair fora da época.</p>
+  <button class="pri wide" id="pl-save">Salvar meu plano</button>
+  <button class="wide" id="pl-book">Seguir o calendário do livro (começa em ${fmtLong(C.meta.start)})</button></div></div>`;
+}
+const nextWeekday = (d, wd) => addDays(d, (wd - d.getDay() + 7) % 7);
+const planText = s => `Semana 1: ${fmt(s)} a ${fmt(addDays(s, 6))}. Primeiro encontro: ${fmt(addDays(s, 7))}. Último encontro: ${fmtLong(addDays(s, 364))}.`;
+// A data escolhida avança até o dia da semana do encontro.
+function planStart() {
+  const v = $("#pl-start").value;
+  if (!/^20[2-9]\d-\d{2}-\d{2}$/.test(v)) return null;
+  return nextWeekday(parseD(v), +$("#pl-day").value);
+}
+function planPreview() {
+  const s = planStart();
+  $("#pl-preview").textContent = !s ? "Escolha a data de início." : (isoLocal(s) === $("#pl-start").value ? "" : `Ajustado para o seu dia de encontro. `) + planText(s);
+}
+function savePlan(start) {
+  const role = $("#pl-role").value, mode = $("#pl-reading").value;
+  S.profile.role = role; S.settings.start = start; S.settings.reading = mode;
+  queue({profile: {role}, settings: {start, reading: mode}});
+  STACK.length = 0; go("hoje", true);
 }
 
 function viewAjustes() {
@@ -433,6 +497,7 @@ function render() {
   else if (h === "nt") html = viewNT();
   else if (h === "mais") html = viewMais();
   else if (h === "ajustes") html = viewAjustes();
+  else if (h === "plano") html = viewPlano();
   else if (h === "busca") html = viewBusca();
   else if ((m = h.match(/^apx-([a-z-]+)$/)) && APX[m[1]]) html = `<p><a href="#mais">‹ Mais</a></p><h1>${esc(APX[m[1]][0])}</h1>` + APX[m[1]][1](C.appendix);
   else if ((m = h.match(/^semana-(\d+)(?:-(dias|encontro|notas|dia-(\d)))?$/)) && C.weeks[m[1] - 1]) {
@@ -442,7 +507,7 @@ function render() {
   $("#app").innerHTML = html; window.scrollTo(0, 0);
   $("#back").hidden = !STACK.length;
   const base = "#" + h.split("-")[0];
-  document.querySelectorAll("#tnav a, #bnav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === base || (base === "#semana" && a.getAttribute("href") === "#semanas") || (base === "#apx" && a.getAttribute("href") === "#mais")));
+  document.querySelectorAll("#tnav a, #bnav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === base || ((base === "#plano" || base === "#ajustes") && a.getAttribute("href") === "#mais") || (base === "#semana" && a.getAttribute("href") === "#semanas") || (base === "#apx" && a.getAttribute("href") === "#mais")));
 }
 
 // ---------------------------------------------------------------- events
@@ -458,11 +523,13 @@ document.addEventListener("input", e => {
     later(k, 400, () => queue({notes: {[k]: S.notes[k]}}));
   }
   if (t.id === "q") runSearch(t.value);
+  if (t.id === "pl-start") planPreview();
   if (t.id === "pname") { S.profile.name = t.value; later("pname", 600, () => { if (S.profile.name.trim()) queue({profile: {name: S.profile.name.trim()}}); }); }
 });
 document.addEventListener("change", e => {
   const t = e.target;
   if (t.dataset.chk) { S.checks[t.dataset.chk] = t.checked; if (!t.checked) delete S.checks[t.dataset.chk]; queue({checks: {[t.dataset.chk]: t.checked}}); }
+  if (t.id === "pl-day" || t.id === "pl-start") planPreview();
   if (t.id === "prole") { S.profile.role = t.value; queue({profile: {role: t.value}}); }
   if (t.id === "bkfile" && t.files[0]) t.files[0].text().then(x => { $("#bkin").value = x; });
   if (t.id === "a-show") document.querySelectorAll("#authform input[type=password], #authform input[data-pw]").forEach(i => { i.dataset.pw = 1; i.type = t.checked ? "text" : "password"; });
@@ -503,6 +570,8 @@ function act(e) {
   if (b.dataset.go) { go(b.dataset.go); return true; }
   if (b.dataset.auth) { AUTH_MODE = b.dataset.auth; showAuth(); return true; }
   if (b.id === "sair") { sair(); return true; }
+  if (b.id === "pl-save") { const s = planStart(); if (s) savePlan(isoLocal(s)); else planPreview(); return true; }
+  if (b.id === "pl-book") { savePlan(C.meta.start); return true; }
   if (b.id === "pw-go") { changePassword(); return true; }
   if (b.id === "del-go") { deleteAccount(); return true; }
   if (b.id === "imp-yes") { const o = oldLocalData(); if (o) importData(o.d).then(() => { ls.set("cj52:v1:handled", true); render(); }, err => alertBox(err)); return true; }
