@@ -166,6 +166,21 @@ test('cada usuário só vê os próprios dados', async () => {
   assert.deepEqual(sb.checks, {});
 });
 
+test('cada pessoa guarda o próprio plano de estudos', async () => {
+  const a = await newUser('plano-a');
+  const b = await newUser('plano-b');
+  assert.equal((await a('PATCH', '/api/state', { settings: { start: '2027-01-02', reading: 'encontro' }, profile: { role: 'sozinho' } })).status, 200);
+  const sa = (await a('GET', '/api/state')).data;
+  assert.equal(sa.settings.start, '2027-01-02');
+  assert.equal(sa.settings.reading, 'encontro');
+  assert.equal(sa.profile.role, 'sozinho');
+  assert.deepEqual((await b('GET', '/api/state')).data.settings, {});
+  for (const start of ['2027-02-30', '02/01/2027', '1999-01-01', 20270102, '2027-01-02T00:00:00Z']) {
+    assert.equal((await a('PATCH', '/api/state', { settings: { start } })).status, 400, String(start));
+  }
+  assert.equal((await a('PATCH', '/api/state', { settings: { reading: 'tudo' } })).status, 400);
+});
+
 test('rejeita chaves e valores inválidos', async () => {
   const c = await newUser('validacao');
   assert.equal((await c('PATCH', '/api/state', { checks: { d365: true } })).status, 400);

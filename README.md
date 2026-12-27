@@ -113,7 +113,7 @@ Todas as rotas ficam em `/api` e usam JSON. A sessão é guardada num cookie `cj
 | PUT | `/auth/password` | `{current, next}`. Troca a senha e desconecta os outros aparelhos. |
 | DELETE | `/account` | `{password}`. Apaga a conta e todos os dados. |
 | GET | `/state` | `{checks, notes, profile, settings}`. |
-| PATCH | `/state` | Grava só o que mudou: `{checks?: {d12: true}, notes?: {"s2_notas_0": "texto"}, profile?, settings?: {fs, lastRoute, lastAt}}`. Uma anotação vazia é apagada. |
+| PATCH | `/state` | Grava só o que mudou: `{checks?: {d12: true}, notes?: {"s2_notas_0": "texto"}, profile?, settings?: {fs, lastRoute, lastAt, start, reading}}`. `start` (AAAA-MM-DD) é o início do plano da pessoa; `reading` é `completo`, `estudo` ou `encontro`. Uma anotação vazia é apagada. |
 | POST | `/state/import` | Importa um backup ou os dados salvos no aparelho sem apagar o que já está na conta. |
 
 **Usuário:** e-mail (guardado em minúsculas) ou telefone. O telefone do Brasil vai com DDD e é guardado como `+5511987654321`, então `(11) 98765-4321` e `11987654321` são a mesma conta. De outros países, comece com `+`. O app **não confirma** que o e-mail ou o telefone é da pessoa (não envia código), e ainda não há recuperação de senha.

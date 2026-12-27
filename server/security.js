@@ -33,6 +33,15 @@ const CHECK_KEY_RE = /^((d|nt)([1-9]\d{0,2})|enc([1-9]|[1-4]\d|5[0-2]))$/;
 const ROUTE_RE = /^[a-z0-9-]{1,40}$/;
 const ROLES = ['casal', 'discipulador', 'discipulo', 'sozinho'];
 const FONT_SCALES = [0.9, 1, 1.15, 1.3];
+const READING_MODES = ['completo', 'estudo', 'encontro'];
+
+// Data real no formato AAAA-MM-DD (o início do plano de cada pessoa).
+function validDay(v) {
+  if (typeof v !== 'string' || !/^20[2-9]\d-\d{2}-\d{2}$/.test(v)) return false;
+  const [y, m, d] = v.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d));
+  return t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
+}
 const LIMITS = { noteChars: 20000, nameChars: 60, passwordMin: 8, passwordMax: 200, keysPerRequest: 1000 };
 
 function validCheckKey(k) {
@@ -81,6 +90,6 @@ class RateLimiter {
 
 module.exports = {
   hashPassword, verifyPassword, DUMMY_HASH, newToken, tokenHash,
-  NOTE_KEY_RE, ROUTE_RE, ROLES, FONT_SCALES, LIMITS,
-  validCheckKey, normalizeLogin, cleanText, RateLimiter,
+  NOTE_KEY_RE, ROUTE_RE, ROLES, FONT_SCALES, READING_MODES, LIMITS,
+  validCheckKey, validDay, normalizeLogin, cleanText, RateLimiter,
 };
