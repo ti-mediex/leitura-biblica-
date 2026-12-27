@@ -87,6 +87,9 @@ figure{margin:14px 0;text-align:center}figure img{max-width:100%;border-radius:1
 body.auth .top nav,body.auth .bot,body.auth .sync{display:none}
 .narrow{max-width:720px;margin:auto}
 select,input[type=date]{min-height:44px}
+dialog{width:min(560px,calc(100vw - 24px));max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;padding:16px 18px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(10,20,35,.6)}
+.pop-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.pop-head h2{margin:0}.pop-head button{flex:none;min-width:44px}
 summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:10px;font:600 1.05rem Poppins,sans-serif;color:var(--navy);list-style:none}
 summary::-webkit-details-marker{display:none}summary::after{content:"＋"}details[open]>summary::after{content:"－"}
 details.card{padding-top:8px;padding-bottom:8px}details[open].card{padding-bottom:16px}
@@ -102,6 +105,7 @@ button:disabled{opacity:.6}
 mark{background:#f3dc8a;color:#2b2b2b}
 .loading{padding:60px 0;text-align:center;font-family:Poppins,sans-serif;color:var(--mut)}
 </style>
+<dialog id="popup" aria-labelledby="pop-title"></dialog>
 <main id="app"><div class="loading" id="load">Carregando o livro… <span id="prog"></span></div></main>
 
 <script src="app.js"></script>
