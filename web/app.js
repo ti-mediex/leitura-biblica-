@@ -81,8 +81,8 @@ async function startSession(user) {
   ls.set(cacheKey(), S); applyFs(); IDX = null;
   document.body.classList.remove("auth"); resetSair(); $("#sair").hidden = false;
   CUR = (location.hash || "").slice(1) || "hoje"; if (CUR === "entrar") CUR = "hoje";
-  if (!S.settings.start && !OFFLINE) CUR = "plano";          // no primeiro acesso, a pessoa monta o plano
   render(); setStatus(OFFLINE ? "offline" : "ok");
+  if (!S.settings.start && !OFFLINE && CUR !== "plano") openPlanPopup();
   if (!pendEmpty(PEND)) flush();
 }
 
@@ -96,7 +96,7 @@ function oldLocalData() {
 // ---------------------------------------------------------------- tela de entrada
 let AUTH_MODE = "login";
 function showAuth(msg) {
-  document.body.classList.add("auth"); resetSair(); $("#sair").hidden = true;
+  document.body.classList.add("auth"); resetSair(); closePopup(); $("#sair").hidden = true;
   const reg = AUTH_MODE === "register";
   const last = ls.get("cj52:lastUser");
   $("#app").innerHTML = `<div class="authwrap">
@@ -226,6 +226,7 @@ function viewHoje() {
   const old = oldLocalData(), last = S.settings.lastRoute;
   const first = (S.profile.name || "").split(" ")[0];
   return `<p class="kicker">${first ? "Olá, " + esc(first) + " · " : ""}${before ? "O plano começa em " + fmtLong(startDate()) : after ? "Plano concluído: louvado seja Deus!" : "Hoje · dia " + i + " de 364"}</p>
+  ${S.settings.start ? "" : `<div class="box y"><h4>Seu plano de estudos</h4><p>Quando quiser, escolha o dia de começar e o dia do encontro.</p><div class="row"><button class="pri" id="pl-open">Montar meu plano</button></div></div>`}
   ${old ? `<div class="box y"><h4>Anotações deste aparelho</h4><p>Encontramos ${old.n} anotação(ões) e ${old.c} leitura(s) marcadas neste aparelho antes de você criar a conta. Quer levar tudo para a sua conta? Nada do que já está na conta será apagado.</p><div class="row"><button class="pri" id="imp-yes">Importar para minha conta</button><button id="imp-no">Agora não</button></div></div>` : ""}
   ${last && last !== "hoje" && routeLabel(last) ? `<a class="card cont" href="#${esc(last)}"><span class="kicker">Continuar de onde parei</span><strong>${esc(routeLabel(last))}</strong><span class="hint">${S.settings.lastAt ? "Última visita: " + new Date(S.settings.lastAt).toLocaleString("pt-BR", {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"}) : ""}</span></a>` : ""}
   <div class="hero"><div class="card">
@@ -380,20 +381,37 @@ function viewMais() {
   <p style="font-size:.85em;color:var(--mut);margin-top:24px">${esc(C.meta.bible)}. ${esc(C.meta.tradition)}. Louvores e vídeos abrem no YouTube.</p>`;
 }
 
-function viewPlano() {
+function planFields() {
   const start = S.settings.start ? startDate() : nextWeekday(today(), 5);
   const opts = (list, on) => list.map(([v, l]) => `<option value="${v}" ${String(on) === String(v) ? "selected" : ""}>${l}</option>`).join("");
-  return `<div class="narrow"><h1>Monte o seu plano</h1>
-  <p class="sub">Escolha como e quando estudar. Dá para mudar depois, em Mais, e o que você já marcou continua marcado.</p>
-  <div class="card">
-  <label class="lbl" for="pl-role">Com quem você estuda</label><select id="pl-role">${opts(ROLE_OPTS, S.profile.role)}</select>
+  return `<label class="lbl" for="pl-role">Com quem você estuda</label><select id="pl-role">${opts(ROLE_OPTS, S.profile.role)}</select>
   <label class="lbl" for="pl-reading">Quanto ler por dia</label><select id="pl-reading">${opts(READ_OPTS, reading())}</select>
   <label class="lbl" for="pl-day">Dia do encontro</label><select id="pl-day">${opts(DIAS.map((d, n) => [n, d]), start.getDay())}</select>
   <label class="lbl" for="pl-start">Começar a semana 1 em</label><input type="date" id="pl-start" min="2020-01-01" max="2099-12-31" value="${isoLocal(start)}">
   <p class="note" id="pl-preview" role="status">${planText(start)}</p>
   <p class="hint">Cada semana de leitura começa no dia do encontro e vai até a véspera do próximo. Natal e Páscoa podem cair fora da época.</p>
   <button class="pri wide" id="pl-save">Salvar meu plano</button>
-  <button class="wide" id="pl-book">Seguir o calendário do livro (começa em ${fmtLong(C.meta.start)})</button></div></div>`;
+  <button class="wide" id="pl-book">Seguir o calendário do livro (começa em ${fmtLong(C.meta.start)})</button>`;
+}
+function viewPlano() {
+  return `<div class="narrow"><h1>Monte o seu plano</h1>
+  <p class="sub">Escolha como e quando estudar. Dá para mudar depois, em Mais, e o que você já marcou continua marcado.</p>
+  <div class="card">${planFields()}</div></div>`;
+}
+// Janela que convida a montar o plano. Não é obrigatória: enquanto não houver plano, volta no próximo acesso.
+function openPlanPopup() {
+  const d = $("#popup");
+  d.innerHTML = `<div class="pop-head"><h2 id="pop-title">Monte o seu plano</h2><button data-pop="close" aria-label="Fechar">✕</button></div>
+  <p class="hint">Escolha como e quando estudar. Se preferir, feche e faça depois.</p>
+  ${planFields()}
+  <button class="wide" data-pop="close">Agora não</button>`;
+  if (d.showModal) d.showModal(); else d.setAttribute("open", "");
+  d.scrollTop = 0;
+}
+function closePopup() {
+  const d = $("#popup");
+  if (d.open) { if (d.close) d.close(); else d.removeAttribute("open"); }
+  d.innerHTML = "";          // os campos do plano não podem existir duas vezes na página
 }
 const nextWeekday = (d, wd) => addDays(d, (wd - d.getDay() + 7) % 7);
 const planText = s => `Semana 1: ${fmt(s)} a ${fmt(addDays(s, 6))}. Primeiro encontro: ${fmt(addDays(s, 7))}. Último encontro: ${fmtLong(addDays(s, 364))}.`;
@@ -490,6 +508,7 @@ function render() {
   if (!C) return;
   if (!USER) return showAuth();
   if (CUR === "encontro") CUR = encontroAtual();
+  closePopup();
   const h = CUR; let html = "";
   let m;
   if (h === "hoje") html = viewHoje();
@@ -570,6 +589,8 @@ function act(e) {
   if (b.dataset.go) { go(b.dataset.go); return true; }
   if (b.dataset.auth) { AUTH_MODE = b.dataset.auth; showAuth(); return true; }
   if (b.id === "sair") { sair(); return true; }
+  if (b.id === "pl-open") { openPlanPopup(); return true; }
+  if (b.dataset.pop === "close") { closePopup(); return true; }
   if (b.id === "pl-save") { const s = planStart(); if (s) savePlan(isoLocal(s)); else planPreview(); return true; }
   if (b.id === "pl-book") { savePlan(C.meta.start); return true; }
   if (b.id === "pw-go") { changePassword(); return true; }
