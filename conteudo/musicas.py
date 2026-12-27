@@ -1,4 +1,4 @@
-from urllib.parse import quote
+import links_youtube as LY
 
 # título, intérprete (ou "hino" para hinos tradicionais, que têm muitas gravações)
 S = {
@@ -61,7 +61,7 @@ assert len(PLANO) == 52 and all(k in S for v in PLANO.values() for k in [v[0], v
 def url(key):
     t, a = S[key]
     q = f"{t} hino" if a == "hino" else (t if a == "cântico" else f"{t} {a}")
-    return "https://open.spotify.com/search/" + quote(q)
+    return LY.link("louvores", key, q)
 
 def label(key):
     t, a = S[key]

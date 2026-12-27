@@ -182,6 +182,9 @@ Siga as fases 0 a 5 do `SPEC.md` (Expo), consumindo **esta** API (`/api/auth/*`,
 8. **App** para computador e celular, que possa ser enviado a outros casais e duplas de discipulado, com tudo funcionando dentro dele (anotações, links). Inclui a especificação (SPEC.md) e uma versão HTML para testes.
 9. **Tudo clicável no iPhone** (corrigido com o `act()`; veja a seção 5).
 10. **Login com usuário e senha**, salvando leituras, estudos, anotações e etapa em andamento (feito; veja a seção 2).
+11. **Louvores e vídeos no YouTube**, abrindo direto no vídeo sempre que possível (substitui o Spotify do item 5).
+12. **Letra e menus ajustados a qualquer tela** (tamanhos em `rem` em `web/index.html`; não use `px` em fontes).
+13. **Um único link para compartilhar:** https://conhecendo-jesus.vercel.app, sempre com a versão mais nova.
 
 ### 9.2 Estrutura fixa de cada semana (está no content.json; não remova seções)
 - **Abertura:** versículo para memorizar, "A semana em um olhar", Louvor, Vídeos, **Para quem está começando** e Para começar.
@@ -225,6 +228,6 @@ Siga as fases 0 a 5 do `SPEC.md` (Expo), consumindo **esta** API (`/api/auth/*`,
 
 ### 9.4 Limitações conhecidas (diga ao usuário se forem relevantes)
 - **Sem fotos reais:** os sites de imagens (Wikimedia e outros) estavam bloqueados no ambiente de geração. As 33 figuras são mapas e diagramas próprios. Para incluir fotos, o host precisa ser liberado nas configurações do claude.ai (Settings > Capabilities), usando imagens com licença livre e créditos.
-- **Links do Spotify e do YouTube são de busca**, não de faixa ou vídeo específico, porque não foi possível verificar os IDs. Fazer curadoria manual é uma melhoria pendente (veja a seção 20 do SPEC).
+- **Louvores e vídeos abrem no YouTube.** Os vídeos diretos ficam em `conteudo/youtube.json` (61 louvores e 56 vídeos, escolhidos pelo título nos resultados de busca; o YouTube não pôde ser aberto para conferir). O que não está lá abre uma busca (⌕ no app). Para trocar ou acrescentar, edite o `youtube.json` e rode `python3 conteudo/atualizar_links.py`.
 - **Links "NVI"** apontam para bible.com. O texto da NVI não pode ser embutido por causa da licença; o texto embutido é a Bíblia Livre (CC BY 4.0, atribuição obrigatória).
 - **Datas litúrgicas:** a Páscoa de 2027 (28/03) cai nas semanas 15 e 16; Pentecostes (16/05) e a Ascensão (06/05) também estão alinhados ao plano que começa em 18/12/2026.

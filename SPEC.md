@@ -38,7 +38,7 @@ Cada semana tem o mesmo ritmo:
   - a leitura do Novo Testamento em um ano;
   - espaço para anotar.
 - **sexta-feira**: o encontro da dupla, com:
-  - louvor de abertura e de encerramento (links do Spotify);
+  - louvor de abertura e de encerramento (links do YouTube);
   - roteiro de cerca de 1h20;
   - perguntas, conversa a dois, exercício prático, desafio e oração;
   - "O que Jesus faria?", doutrina em uma frase, Breve Catecismo e uma pergunta difícil.
@@ -50,7 +50,7 @@ O que nos diferencia:
 4. **Linguagem densa, mas acessível ao leigo**, com glossário, ilustrações, mapas e diagramas.
 
 ### 1.1 Princípios de produto (não negociáveis)
-- **Funciona sem internet.** Todo o conteúdo fica no aparelho. A rede serve apenas para sincronizar e para abrir links externos (Spotify, YouTube, bible.com).
+- **Funciona sem internet.** Todo o conteúdo fica no aparelho. A rede serve apenas para sincronizar e para abrir links externos (YouTube, bible.com).
 - **Privacidade primeiro.** As anotações pessoais são privadas por padrão. Só se compartilha o que a pessoa marcar explicitamente como compartilhado.
 - **Sem distração.** Não há feed, curtidas, ranking nem anúncios. Não há "sequência" que culpe quem perdeu um dia: o texto é sempre gracioso ("Recomece de onde parou").
 - **Conteúdo é dado, não código.** Todo o texto vem de pacotes de conteúdo versionados (`content.json`). Corrigir um erro de digitação não exige nova versão nas lojas.
@@ -113,7 +113,7 @@ Papéis técnicos:
 ### Fora de escopo (decisão consciente)
 - Chat entre usuários: a conversa acontece pessoalmente ou no WhatsApp da dupla.
 - Rede social, comentários públicos, gamificação com pontos.
-- Hospedar músicas ou vídeos: o app só faz links para Spotify e YouTube.
+- Hospedar músicas ou vídeos: o app só faz links para o YouTube.
 
 ---
 
@@ -149,7 +149,7 @@ Papéis técnicos:
 │  ContentRepo (leitura)  ←  content pack (JSON + webp)     │
 │  UserRepo (SQLite)  ──→  outbox  ──→  SyncService ────────┼──→ Supabase
 │  NotificationsService (local)                             │     (Auth, Postgres+RLS,
-│  Linking (Spotify / YouTube / bible.com)                  │      Realtime)
+│  Linking (YouTube / bible.com)                            │      Realtime)
 └───────────────────────────────────────────────────────────┘
 ```
 
@@ -353,10 +353,10 @@ O Expo Router usa estas rotas:
 
 ### 7.1 Componentes
 - `ScriptureBlock`: renderiza `Verse[]` com número do capítulo em destaque, versículo sobrescrito e texto justificado. Em telas de 900 px ou mais, usa 2 colunas.
-- `CalloutBox`: variantes `navy` (doutrina), `gold` (comentário), `olive` (iniciante / Jesus), `wine` (conversa a dois), `purple` (vozes / história), `spotify` (verde) e `youtube` (vermelho).
+- `CalloutBox`: variantes `navy` (doutrina), `gold` (comentário), `olive` (iniciante / Jesus), `wine` (conversa a dois), `purple` (vozes / história), `louvor` (verde) e `youtube` (vermelho).
 - `NoteField`: textarea com autosave (400 ms), indicador "Salvo", ícone de privacidade e contador discreto.
 - `CheckRow`: checkbox de 44 pt com rótulo.
-- `SongChip`: abre o Spotify (o app nativo, se estiver instalado).
+- `SongChip`: abre o YouTube (o app nativo, se estiver instalado).
 - `VideoChip`: abre a busca no YouTube.
 - `RefLink`: abre o bible.com (NVI) no navegador.
 - `WeekTabs`: Estudo / Leituras / Encontro / Anotações.
@@ -368,7 +368,7 @@ O Expo Router usa estas rotas:
 ### 7.2 Links externos
 | Destino | Formato atual | Como abrir |
 |---|---|---|
-| Spotify | `https://open.spotify.com/search/<consulta>` | `Linking.openURL`. O sistema oferece o app do Spotify. Futuro: substituir por IDs de faixa verificados (`spotify:track:<id>`) quando forem conferidos manualmente. |
+| YouTube (louvor) | `https://www.youtube.com/watch?v=<id>` ou `.../results?search_query=<consulta>` | `Linking.openURL`. Os IDs ficam em `conteudo/youtube.json`. |
 | YouTube | `https://www.youtube.com/results?search_query=<canal + tema>` | `Linking.openURL`. Futuro: curadoria manual de vídeos específicos por semana. |
 | Bíblia (outra tradução) | `https://www.bible.com/pt/bible/129/{LIVRO}.{cap}.NVI` | Navegador in-app (expo-web-browser). |
 
@@ -442,7 +442,7 @@ Outras regras:
 - Citações de "Vozes da Igreja": autores em domínio público (Agostinho, Lutero, Calvino, Spurgeon etc.).
 - Figuras e mapas: produção própria (matplotlib), com os mesmos direitos do livro.
 - Fontes Crimson Text e Poppins: SIL Open Font License.
-- Músicas e vídeos: o app **não reproduz** conteúdo; só faz links para Spotify e YouTube.
+- Músicas e vídeos: o app **não reproduz** conteúdo; só faz links para o YouTube.
 - NVI: apenas links externos para o bible.com. **Não** embutir o texto (exige licença da Biblica / SBB).
 
 ---
@@ -493,7 +493,7 @@ Outras regras:
 **Aceite:**
 - Todas as rotas abrem sem erro para as semanas 1 a 52.
 - A semana 15, dia 1, mostra Mateus 27.27-56 com os números de versículo.
-- Os links do Spotify abrem.
+- Os links de louvor abrem no YouTube.
 - Os testes de `currentDay` passam.
 
 ### Fase 2: Dados do usuário (3 a 4 dias)
@@ -595,7 +595,7 @@ conhecendo-jesus/
 2. Os 364 dias têm o texto do tema e o do NT completos no app. Nenhum dia exige abrir outra Bíblia.
 3. As anotações persistem depois de fechar o app, reiniciar o aparelho e atualizar a versão do conteúdo.
 4. A busca encontra palavras sem acento em texto bíblico, comentários, glossário e anotações.
-5. O encontro de sexta tem louvor de abertura e de encerramento com links que abrem o Spotify.
+5. O encontro de sexta tem louvor de abertura e de encerramento com links que abrem o YouTube.
 6. O backup exportado pode ser restaurado em outro aparelho.
 7. A atribuição da Bíblia Livre está visível em Sobre e junto ao texto bíblico.
 8. As 3 plataformas passam no E2E principal, e a web funciona offline.
@@ -605,7 +605,7 @@ conhecendo-jesus/
 ## 20. Riscos e mitigação
 | Risco | Mitigação |
 |---|---|
-| Links de busca do Spotify e do YouTube levam a um resultado errado | Curadoria manual por semana (planilha) e troca por IDs fixos em um pacote de conteúdo patch. |
+| Links do YouTube (vídeo ou busca) levam a um resultado errado | Curadoria manual por semana (planilha) e troca por IDs fixos em um pacote de conteúdo patch. |
 | Apple rejeitar o app por ser "um livro" | Destacar as funções interativas (anotações, dupla, lembretes, busca). Se necessário, lançar primeiro como PWA. |
 | Uso controlador na dupla (um vigia o outro) | Progresso desligado por padrão para o discípulo; saída unilateral; orientação pastoral visível. |
 | Perda de anotações | Autosave, exportação fácil, sincronização opcional e lembrete mensal de backup para quem não tem conta. |
