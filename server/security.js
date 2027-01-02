@@ -1,5 +1,5 @@
 'use strict';
-// Senhas (scrypt), tokens de sessão, validação e limite de tentativas.
+// Senhas (scrypt), tokens de sessão e validação.
 const crypto = require('node:crypto');
 
 const SCRYPT = { N: 16384, r: 8, p: 1, keylen: 64 };
@@ -78,22 +78,9 @@ function normalizeLogin(raw) {
 const cleanText = (v) => v.replace(/\u0000/g, '');
 
 // ---- limite de tentativas (memória do processo) ----
-class RateLimiter {
-  constructor({ max, windowMs }) { this.max = max; this.windowMs = windowMs; this.hits = new Map(); }
-  _entry(key, now) {
-    let e = this.hits.get(key);
-    if (!e || now - e.start > this.windowMs) { e = { start: now, count: 0 }; this.hits.set(key, e); }
-    return e;
-  }
-  blocked(key, now = Date.now()) { return this._entry(key, now).count >= this.max; }
-  hit(key, now = Date.now()) { this._entry(key, now).count++; }
-  reset(key) { this.hits.delete(key); }
-  retryAfter(key, now = Date.now()) { const e = this.hits.get(key); return e ? Math.max(1, Math.ceil((e.start + this.windowMs - now) / 1000)) : 0; }
-  sweep(now = Date.now()) { for (const [k, e] of this.hits) if (now - e.start > this.windowMs) this.hits.delete(k); }
-}
 
 module.exports = { tempPassword,
   hashPassword, verifyPassword, DUMMY_HASH, newToken, tokenHash,
   NOTE_KEY_RE, ROUTE_RE, ROLES, FONT_SCALES, READING_MODES, LIMITS,
-  validCheckKey, validDay, normalizeLogin, cleanText, RateLimiter,
+  validCheckKey, validDay, normalizeLogin, cleanText,
 };
