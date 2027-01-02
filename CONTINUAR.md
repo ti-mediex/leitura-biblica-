@@ -56,7 +56,8 @@ Requisito: Node 20 ou mais recente.
 | Arquivo | O que faz |
 |---|---|
 | `server/app.js` | `createApp(opts)`: rotas `/api/*`, cabeçalhos de segurança, arquivos estáticos de `web/`. Testável com `dbPath: ':memory:'`. |
-| `server/security.js` | `hashPassword` e `verifyPassword` (scrypt), `normalizeLogin` (e-mail ou telefone), tokens, regex das chaves (`NOTE_KEY_RE`, `validCheckKey`), `LIMITS`, `RateLimiter`. |
+| `server/security.js` | `hashPassword` e `verifyPassword` (scrypt), `normalizeLogin` (e-mail ou telefone), tokens, regex das chaves (`NOTE_KEY_RE`, `validCheckKey`), `LIMITS`. |
+| `server/ratelimit.js` | `RateLimiter`: contagem de tentativas na tabela `cj.rate_limits`, com chave em hash. |
 | `server/db.js` | Conecta ao Postgres (ou abre o PGlite) e aplica as `MIGRATIONS` em sequência (`cj.schema_version`). |
 | `server/index.js` | Sobe o servidor (variáveis `DATABASE_URL`, `DATABASE_CA_CERT`, `PGLITE_DIR`, `PORT`, `NODE_ENV`, `TRUST_PROXY`). |
 | `web/index.html` | Estrutura e CSS: tokens de cor, tema escuro e layout para celular e desktop. |
@@ -74,7 +75,7 @@ Requisito: Node 20 ou mais recente.
 3. **CSP:** nada de `<script>` inline nem `onclick=`. Estilos inline em atributos são permitidos (`'unsafe-inline'` em `style-src`).
 4. **`{'__proto__': 'x'}` em JavaScript não cria uma chave.** Para testar chaves maliciosas, envie o JSON cru como string (veja o teste "rejeita chaves e valores inválidos").
 5. **Datas:** o plano usa `meta.start` (2026-12-18) para todos os usuários, e "hoje" é calculado com a data local. Nunca use `toISOString()` para obter o dia de hoje.
-6. **Hospedagem:** os dados ficam no Supabase. O limite de tentativas é em memória, então rode uma única cópia do servidor (em serverless, como na Vercel, ele perderia o efeito).
+6. **Hospedagem:** os dados ficam no Supabase. O limite de tentativas fica no banco e vale entre as cópias do servidor. Atrás de um proxy (como na Vercel), use `TRUST_PROXY=1`.
 7. **O artifact no claude.ai** (protótipo antigo) não consegue chamar o servidor, porque a CSP de lá bloqueia `fetch` para outros endereços. O login só funciona com o servidor deste repositório rodando.
 
 ## 6. Próximas tarefas (em ordem sugerida), com prompts prontos

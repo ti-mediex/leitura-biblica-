@@ -18,7 +18,7 @@ let server, base, app, db;
 before(async () => {
   if (TEST_URL && !['localhost', '127.0.0.1'].includes(new URL(TEST_URL).hostname)) throw new Error('TEST_DATABASE_URL precisa ser local.');
   db = await openDb({ url: TEST_URL });
-  if (TEST_URL) await db.query('TRUNCATE cj.users CASCADE');
+  if (TEST_URL) await db.query('TRUNCATE cj.users, cj.rate_limits CASCADE');
   app = await createApp({ db, loginMax: 5, registerMax: 100 });
   await new Promise((r) => { server = app.listen(0, r); });
   base = `http://127.0.0.1:${server.address().port}`;
@@ -325,12 +325,13 @@ test('serve o app com cabeçalhos de segurança', async () => {
 });
 
 test('o cadastro limita também as tentativas com e-mail já usado', async () => {
+  await newUser('conhecida');
+  await db.query('DELETE FROM cj.rate_limits'); // a contagem dos outros testes vem do mesmo endereço
   const limited = await createApp({ db, registerMax: 2 });
   const srv = await new Promise((r) => { const x = limited.listen(0, () => r(x)); });
   const call = (username) => fetch(`http://127.0.0.1:${srv.address().port}/api/auth/register`, {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username, password: 'senha-forte-1' }),
   }).then((r) => r.status);
-  await newUser('conhecida');
   assert.equal(await call(email('conhecida')), 409);
   assert.equal(await call(email('conhecida')), 409);
   assert.equal(await call(email('conhecida')), 429);
@@ -408,4 +409,51 @@ test('senha temporária vencida é recusada', async () => {
   await db.query("UPDATE cj.users SET temp_password_expires_at = now() - interval '1 minute' WHERE username = $1", [email('atrasado')]);
   assert.equal((await login(client(), 'atrasado', out.password)).status, 401);
   assert.equal(await resetPassword(db, email('ninguem')), null);
+});
+
+// ---- limite de tentativas ----
+// Sobe outra cópia do servidor sobre o mesmo banco; devolve um cliente de login com endereço de visitante.
+async function otherServer(opts) {
+  const copy = await createApp({ db, ...opts });
+  const srv = await new Promise((r) => { const x = copy.listen(0, () => r(x)); });
+  const tryLogin = (name, password, ip) => fetch(`http://127.0.0.1:${srv.address().port}/api/auth/login`, {
+    method: 'POST', headers: { 'content-type': 'application/json', ...(ip ? { 'x-forwarded-for': ip } : {}) },
+    body: JSON.stringify({ username: email(name), password }),
+  }).then((r) => r.status);
+  return { tryLogin, close: () => srv.close() };
+}
+
+test('o limite vale para todas as cópias do servidor e termina com o tempo', async () => {
+  await newUser('insistente', 'senha-certa-1');
+  await db.query('DELETE FROM cj.rate_limits');
+  const a = await otherServer({ loginMax: 3 }), b = await otherServer({ loginMax: 3 });
+  for (const server of [a, b, a]) assert.equal(await server.tryLogin('insistente', 'errada-errada'), 401);
+  assert.equal(await b.tryLogin('insistente', 'senha-certa-1'), 429, 'a outra cópia também sabe das tentativas');
+  const { rows } = await db.query('SELECT key FROM cj.rate_limits');
+  assert.equal(rows.length, 1);
+  assert.match(rows[0].key, /^[0-9a-f]{64}$/, 'a tabela não guarda o e-mail nem o endereço');
+  await db.query("UPDATE cj.rate_limits SET expires_at = now() - interval '1 second'");
+  assert.equal(await a.tryLogin('insistente', 'senha-certa-1'), 200);
+  assert.equal((await db.query('SELECT key FROM cj.rate_limits')).rows.length, 0, 'acertar a senha zera a contagem');
+  a.close(); b.close();
+});
+
+test('tentativas ao mesmo tempo não passam do limite', async () => {
+  await newUser('rajada');
+  await db.query('DELETE FROM cj.rate_limits');
+  const s = await otherServer({ loginMax: 3 });
+  const codes = await Promise.all(Array.from({ length: 10 }, () => s.tryLogin('rajada', 'errada-errada')));
+  assert.equal(codes.filter((c) => c === 401).length, 3);
+  assert.equal(codes.filter((c) => c === 429).length, 7);
+  s.close();
+});
+
+test('com TRUST_PROXY=1 cada visitante tem a própria contagem', async () => {
+  await newUser('visitada', 'senha-certa-1');
+  await db.query('DELETE FROM cj.rate_limits');
+  const s = await otherServer({ loginMax: 2, trustProxy: '1' }); // texto, como vem do ambiente
+  for (let i = 0; i < 2; i++) assert.equal(await s.tryLogin('visitada', 'errada-errada', '203.0.113.7'), 401);
+  assert.equal(await s.tryLogin('visitada', 'errada-errada', '203.0.113.7'), 429);
+  assert.equal(await s.tryLogin('visitada', 'senha-certa-1', '198.51.100.20'), 200, 'quem vem de outro lugar não fica bloqueado');
+  s.close();
 });

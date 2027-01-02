@@ -53,6 +53,14 @@ const MIGRATIONS = [
      ADD COLUMN is_admin boolean NOT NULL DEFAULT false,
      ADD COLUMN must_change_password boolean NOT NULL DEFAULT false,
      ADD COLUMN temp_password_expires_at timestamptz;`,
+  // Limite de tentativas de entrada e de cadastro, igual para todas as cópias do servidor.
+  `CREATE TABLE cj.rate_limits (
+     key         text PRIMARY KEY,
+     count       integer NOT NULL,
+     expires_at  timestamptz NOT NULL
+   );
+   CREATE INDEX rate_limits_expires ON cj.rate_limits(expires_at);
+   ALTER TABLE cj.rate_limits ENABLE ROW LEVEL SECURITY;`,
 ];
 
 async function migrate(db) {

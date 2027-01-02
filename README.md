@@ -53,7 +53,7 @@ Nunca grave a senha nem a `DATABASE_URL` no repositório.
 | `PGLITE_DIR` | `var/pgdata` | pasta do banco local, quando não há `DATABASE_URL` |
 | `PORT` | `3000` | porta do servidor |
 | `NODE_ENV` | — | use `production` em produção: liga o cookie `Secure` e o HSTS (exige HTTPS) |
-| `TRUST_PROXY` | — | use `1` quando o app estiver atrás de um proxy ou balanceador (Render, Railway, Nginx) |
+| `TRUST_PROXY` | — | número de proxies na frente do app: use `1` na Vercel, no Render, no Railway ou atrás de um Nginx |
 
 ### Docker
 ```bash
@@ -64,7 +64,7 @@ docker run -p 3000:3000 -e DATABASE_URL -e DATABASE_CA_CERT="$(cat prod-ca-2021.
 ### Hospedagem
 O app roda em qualquer serviço que execute Node.js, como Render, Railway, Fly.io ou uma VPS. Os dados ficam no Supabase, então não é preciso disco persistente.
 - Configure `DATABASE_URL`, `DATABASE_CA_CERT`, `NODE_ENV=production` e `TRUST_PROXY=1`.
-- O limite de tentativas de login fica na memória do processo: rode uma única cópia do servidor.
+- O limite de tentativas de entrada e de cadastro fica no banco, então vale mesmo com mais de uma cópia do servidor.
 
 #### Vercel
 O projeto `conhecendo-jesus` na Vercel já está ligado a este repositório e publica o `Dockerfile` a cada push. Para o app funcionar, em *Settings*:
@@ -74,8 +74,6 @@ O projeto `conhecendo-jesus` na Vercel já está ligado a este repositório e pu
   - `TRUST_PROXY=1` (sem ela todos os visitantes parecem vir do mesmo lugar e dividem o limite de cadastros).
 - *Functions › Function Region*: **São Paulo (gru1)**, perto do banco.
 - Depois, faça um *Redeploy* e abra `/api/health`: deve responder `{"ok":true}`.
-
-A Vercel pode rodar mais de uma cópia do app; nesse caso o limite de tentativas de login vale por cópia, e fica mais fraco.
 
 ### Testar contra um Postgres de verdade
 ```bash
@@ -88,7 +86,9 @@ O banco de teste precisa ter o esquema `cj` e é **esvaziado** no começo; por i
 ```
 server/      API e servidor (Express + Postgres)
   app.js       rotas: cadastro, login, sessão, progresso, anotações, importação
-  security.js  senhas (scrypt), tokens, validações, limite de tentativas
+  security.js  senhas (scrypt), tokens e validações
+  ratelimit.js limite de tentativas, guardado no banco
+  accounts.js  senha temporária e papel de administrador
   db.js        conexão com o Postgres e migrações
 web/         app (HTML + JS sem build) e conteúdo
   index.html, app.js

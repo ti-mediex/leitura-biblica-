@@ -6,6 +6,7 @@ const express = require('express');
 const { openDb } = require('./db');
 const S = require('./security');
 const { resetPassword } = require('./accounts');
+const { RateLimiter } = require('./ratelimit');
 
 const COOKIE = 'cj_sess';
 const SESSION_DAYS = 30;
@@ -22,15 +23,21 @@ function parseCookies(header) {
   return out;
 }
 
+// TRUST_PROXY=1 quer dizer "há um proxy na frente". Passado como texto, o Express leria "1" como
+// um endereço, e todos os visitantes pareceriam vir do mesmo lugar.
+const proxySetting = (v) => (/^\d+$/.test(String(v)) ? Number(v) : v);
+
 async function createApp(opts = {}) {
   const db = opts.db || await openDb({ url: opts.databaseUrl, caCert: opts.databaseCaCert, dataDir: opts.dataDir });
   const secureCookies = opts.secureCookies ?? process.env.NODE_ENV === 'production';
   const webDir = opts.webDir || path.join(__dirname, '..', 'web');
-  const loginLimiter = new S.RateLimiter({ max: opts.loginMax ?? 8, windowMs: 15 * 60000 });
-  const registerLimiter = new S.RateLimiter({ max: opts.registerMax ?? 20, windowMs: 60 * 60000 });
+  const loginLimiter = new RateLimiter(db, 'login', { max: opts.loginMax ?? 8, windowMs: 15 * 60000 });
+  const registerLimiter = new RateLimiter(db, 'register', { max: opts.registerMax ?? 20, windowMs: 60 * 60000 });
   const purgeSessions = () => db.query('DELETE FROM cj.sessions WHERE expires_at < now()')
     .catch((err) => console.error('Não foi possível limpar sessões antigas:', err.code || err.name));
-  const sweeper = setInterval(() => { loginLimiter.sweep(); registerLimiter.sweep(); purgeSessions(); }, 10 * 60000);
+  const purgeLimits = () => db.query('DELETE FROM cj.rate_limits WHERE expires_at < now()')
+    .catch((err) => console.error('Não foi possível limpar contagens antigas:', err.code || err.name));
+  const sweeper = setInterval(() => { purgeLimits(); purgeSessions(); }, 10 * 60000);
   sweeper.unref();
 
   const one = async (sql, params) => (await db.query(sql, params)).rows[0];
@@ -39,7 +46,8 @@ async function createApp(opts = {}) {
 
   const app = express();
   app.disable('x-powered-by');
-  if (opts.trustProxy ?? process.env.TRUST_PROXY) app.set('trust proxy', opts.trustProxy ?? process.env.TRUST_PROXY);
+  const trustProxy = opts.trustProxy ?? process.env.TRUST_PROXY;
+  if (trustProxy) app.set('trust proxy', proxySetting(trustProxy));
 
   // Cabeçalhos de segurança
   app.use((req, res, next) => {
@@ -126,8 +134,6 @@ async function createApp(opts = {}) {
   api.get('/health', async (req, res) => { await db.query('SELECT 1'); res.json({ ok: true }); });
 
   api.post('/auth/register', async (req, res) => {
-    const ip = req.ip;
-    if (registerLimiter.blocked(ip)) return res.status(429).set('Retry-After', String(registerLimiter.retryAfter(ip))).json({ error: 'Muitas tentativas de cadastro a partir desta rede. Tente mais tarde.' });
     const username = S.normalizeLogin(req.body?.username);
     const { password } = req.body || {};
     const name = S.cleanText(String(req.body?.name ?? '')).trim().slice(0, S.LIMITS.nameChars);
@@ -137,7 +143,8 @@ async function createApp(opts = {}) {
     if (pErr) return res.status(400).json({ error: pErr });
     // Conta também as tentativas com e-mail ou telefone já cadastrado, para ninguém
     // usar o cadastro para descobrir em série quem tem conta.
-    registerLimiter.hit(ip);
+    const attempt = await registerLimiter.hit(req.ip);
+    if (attempt.blocked) return res.status(429).set('Retry-After', String(attempt.retryAfter)).json({ error: 'Muitas tentativas de cadastro a partir desta rede. Tente mais tarde.' });
     const user = await one(`INSERT INTO cj.users (username, name, pass, role) VALUES ($1, $2, $3, $4)
       ON CONFLICT (username) DO NOTHING RETURNING *`, [username, name, S.hashPassword(password), role]);
     if (!user) return res.status(409).json({ error: 'Já existe uma conta com este e-mail ou telefone. Entre com ela.' });
@@ -149,8 +156,8 @@ async function createApp(opts = {}) {
     const username = S.normalizeLogin(req.body?.username);
     const password = String(req.body?.password ?? '');
     const key = `${req.ip}|${username}`;
-    if (loginLimiter.blocked(key)) return res.status(429).set('Retry-After', String(loginLimiter.retryAfter(key))).json({ error: 'Muitas tentativas. Espere alguns minutos e tente de novo.' });
-    loginLimiter.hit(key); // contado antes da consulta: pedidos simultâneos não passam do limite
+    const attempt = await loginLimiter.hit(key); // contado antes da consulta da senha
+    if (attempt.blocked) return res.status(429).set('Retry-After', String(attempt.retryAfter)).json({ error: 'Muitas tentativas. Espere alguns minutos e tente de novo.' });
     const user = username ? await userByName(username) : undefined;
     const ok = S.verifyPassword(password, user ? user.pass : S.DUMMY_HASH) && !!user;
     if (!ok) return res.status(401).json({ error: 'E-mail, telefone ou senha incorretos.' });
@@ -160,7 +167,8 @@ async function createApp(opts = {}) {
         WHERE id = $1 AND pass = $2 AND temp_password_expires_at > now() RETURNING id`, [user.id, user.pass]);
       if (!first) return res.status(401).json({ error: 'Essa senha temporária já foi usada ou venceu. Peça outra a quem administra o app.' });
     }
-    loginLimiter.reset(key);
+    await loginLimiter.reset(key);
+    await purgeLimits(); // em servidores que dormem entre os pedidos, o temporizador quase não roda
     await startSession(req, res, user.id);
     res.json({ user: publicUser(user) });
   });
