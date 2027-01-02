@@ -48,6 +48,11 @@ const MIGRATIONS = [
    ALTER TABLE cj.sessions ENABLE ROW LEVEL SECURITY;
    ALTER TABLE cj.progress ENABLE ROW LEVEL SECURITY;
    ALTER TABLE cj.notes ENABLE ROW LEVEL SECURITY;`,
+  // Recuperação de senha: quem administra gera uma senha temporária, de uso único.
+  `ALTER TABLE cj.users
+     ADD COLUMN is_admin boolean NOT NULL DEFAULT false,
+     ADD COLUMN must_change_password boolean NOT NULL DEFAULT false,
+     ADD COLUMN temp_password_expires_at timestamptz;`,
 ];
 
 async function migrate(db) {

@@ -5,10 +5,13 @@ const path = require('node:path');
 const express = require('express');
 const { openDb } = require('./db');
 const S = require('./security');
+const { resetPassword } = require('./accounts');
 
 const COOKIE = 'cj_sess';
 const SESSION_DAYS = 30;
 const DAY = 86400000;
+// O que uma sessão aberta com senha temporária pode fazer antes de criar a senha nova.
+const FIRST_ACCESS = new Set(['GET /me', 'PUT /auth/password']);
 
 function parseCookies(header) {
   const out = {};
@@ -83,7 +86,8 @@ async function createApp(opts = {}) {
     return token;
   }
   function publicUser(u) {
-    return { username: u.username, name: u.name, role: u.role, settings: u.settings || {} };
+    return { username: u.username, name: u.name, role: u.role, settings: u.settings || {},
+      isAdmin: !!u.is_admin, mustChangePassword: !!u.must_change_password };
   }
 
   async function requireAuth(req, res, next) {
@@ -103,6 +107,13 @@ async function createApp(opts = {}) {
       setSessionCookie(res, token);
     }
     req.user = user; req.tokenHash = th;
+    if (user.must_change_password && !FIRST_ACCESS.has(`${req.method} ${req.path}`)) {
+      return res.status(403).json({ error: 'Crie sua senha nova para continuar.', mustChangePassword: true });
+    }
+    next();
+  }
+  function requireAdmin(req, res, next) {
+    if (!req.user.is_admin) return res.status(403).json({ error: 'Só quem administra o app pode fazer isso.' });
     next();
   }
 
@@ -143,6 +154,12 @@ async function createApp(opts = {}) {
     const user = username ? await userByName(username) : undefined;
     const ok = S.verifyPassword(password, user ? user.pass : S.DUMMY_HASH) && !!user;
     if (!ok) return res.status(401).json({ error: 'E-mail, telefone ou senha incorretos.' });
+    if (user.must_change_password) {
+      // A senha temporária abre uma única sessão, e só antes de vencer.
+      const first = await one(`UPDATE cj.users SET temp_password_expires_at = NULL
+        WHERE id = $1 AND pass = $2 AND temp_password_expires_at > now() RETURNING id`, [user.id, user.pass]);
+      if (!first) return res.status(401).json({ error: 'Essa senha temporária já foi usada ou venceu. Peça outra a quem administra o app.' });
+    }
     loginLimiter.reset(key);
     await startSession(req, res, user.id);
     res.json({ user: publicUser(user) });
@@ -159,11 +176,14 @@ async function createApp(opts = {}) {
 
   api.put('/auth/password', requireAuth, async (req, res) => {
     const { current, next } = req.body || {};
-    if (!S.verifyPassword(String(current ?? ''), req.user.pass)) return res.status(401).json({ error: 'A senha atual não confere.' });
+    // Quem entrou com a senha temporária já provou que a tem: não precisa digitá-la de novo.
+    const first = req.user.must_change_password;
+    if (!first && !S.verifyPassword(String(current ?? ''), req.user.pass)) return res.status(401).json({ error: 'A senha atual não confere.' });
     const pErr = checkPassword(next);
     if (pErr) return res.status(400).json({ error: pErr });
+    if (first && S.verifyPassword(next, req.user.pass)) return res.status(400).json({ error: 'Escolha uma senha diferente da temporária.' });
     await db.tx(async (t) => {
-      await t.query('UPDATE cj.users SET pass = $1, updated_at = now() WHERE id = $2', [S.hashPassword(next), req.user.id]);
+      await t.query('UPDATE cj.users SET pass = $1, must_change_password = false, temp_password_expires_at = NULL, updated_at = now() WHERE id = $2', [S.hashPassword(next), req.user.id]);
       await t.query('DELETE FROM cj.sessions WHERE user_id = $1 AND token_hash <> $2', [req.user.id, req.tokenHash]); // sai dos outros aparelhos
     });
     res.json({ ok: true });
@@ -174,6 +194,25 @@ async function createApp(opts = {}) {
     await db.query('DELETE FROM cj.users WHERE id = $1', [req.user.id]); // apaga sessões, progresso e anotações em cascata
     clearSessionCookie(res);
     res.json({ ok: true });
+  });
+
+  // ---- administração: redefinir a senha de quem esqueceu ----
+  // O e-mail ou telefone vai no corpo do pedido, para não ficar em endereços e registros.
+  api.post('/admin/find-user', requireAuth, requireAdmin, async (req, res) => {
+    const username = S.normalizeLogin(req.body?.username);
+    if (!username) return res.status(400).json({ error: 'Informe o e-mail ou o telefone com DDD.' });
+    const user = await userByName(username);
+    if (!user) return res.status(404).json({ error: 'Não há conta com este e-mail ou telefone.' });
+    res.json({ username: user.username, name: user.name });
+  });
+
+  api.post('/admin/reset-password', requireAuth, requireAdmin, async (req, res) => {
+    const username = S.normalizeLogin(req.body?.username);
+    if (!username) return res.status(400).json({ error: 'Informe o e-mail ou o telefone com DDD.' });
+    if (username === req.user.username) return res.status(400).json({ error: 'Para a sua própria conta, use “Trocar senha” em Minha conta.' });
+    const out = await resetPassword(db, username);
+    if (!out) return res.status(404).json({ error: 'Não há conta com este e-mail ou telefone.' });
+    res.json(out);
   });
 
   async function readState(userId) {

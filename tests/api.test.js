@@ -8,6 +8,7 @@ const path = require('node:path');
 const { createApp } = require('../server/app');
 const { openDb, pgConfig } = require('../server/db');
 const { normalizeLogin } = require('../server/security');
+const { setAdmin, resetPassword } = require('../server/accounts');
 
 // Sem TEST_DATABASE_URL os testes usam o Postgres embutido. Com ela, um servidor Postgres
 // de teste, que é ESVAZIADO no começo: por isso só aceitamos um endereço local.
@@ -334,4 +335,77 @@ test('o cadastro limita também as tentativas com e-mail já usado', async () =>
   assert.equal(await call(email('conhecida')), 409);
   assert.equal(await call(email('conhecida')), 429);
   srv.close(); // o banco é o mesmo dos outros testes: não fecha aqui
+});
+
+// ---- recuperação de senha ----
+async function newAdmin(name) {
+  const c = await newUser(name);
+  assert.equal(await setAdmin(db, email(name)), true);
+  return c;
+}
+const login = (c, name, password) => c('POST', '/api/auth/login', { username: email(name), password });
+
+test('usuário comum não acessa a administração, nem sem login', async () => {
+  const comum = await newUser('comum');
+  await newUser('vitima');
+  for (const path of ['/api/admin/find-user', '/api/admin/reset-password']) {
+    assert.equal((await comum('POST', path, { username: email('vitima') })).status, 403, path);
+    assert.equal((await client()('POST', path, { username: email('vitima') })).status, 401, path);
+  }
+  assert.equal((await login(client(), 'vitima', 'senha-forte-1')).status, 200, 'a senha continua a mesma');
+  assert.equal((await comum('GET', '/api/me')).data.user.isAdmin, false);
+});
+
+test('administração valida o pedido e não redefine a própria conta', async () => {
+  const admin = await newAdmin('admin1');
+  assert.equal((await admin('GET', '/api/me')).data.user.isAdmin, true);
+  for (const path of ['/api/admin/find-user', '/api/admin/reset-password']) {
+    assert.equal((await admin('POST', path, {})).status, 400, path);
+    assert.equal((await admin('POST', path, { username: 'nao é login' })).status, 400, path);
+    assert.equal((await admin('POST', path, { username: email('ninguem') })).status, 404, path);
+  }
+  assert.equal((await admin('POST', '/api/admin/reset-password', { username: email('admin1') })).status, 400);
+});
+
+test('senha temporária: desconecta, funciona uma vez e obriga a criar outra', async () => {
+  const admin = await newAdmin('admin2');
+  const ana = await newUser('esquecida');
+  const outro = await newUser('vizinho');
+  await ana('PATCH', '/api/state', { notes: { s1_encontro: 'só minha' } });
+
+  const found = await admin('POST', '/api/admin/find-user', { username: email('esquecida') });
+  assert.deepEqual(found.data, { username: email('esquecida'), name: 'Teste esquecida' });
+  const r = await admin('POST', '/api/admin/reset-password', { username: email('esquecida') });
+  assert.equal(r.status, 200);
+  assert.match(r.data.password, /^[a-hjkmnp-z2-9]{10}$/);
+  assert.equal(JSON.stringify(r.data).includes('só minha'), false);
+
+  assert.equal((await ana('GET', '/api/state')).status, 401, 'aparelhos desconectados');
+  assert.equal((await login(client(), 'esquecida', 'senha-forte-1')).status, 401, 'a senha antiga não vale mais');
+  assert.equal((await outro('GET', '/api/state')).status, 200, 'os outros usuários não são afetados');
+
+  const temp = client();
+  const first = await login(temp, 'esquecida', r.data.password);
+  assert.equal(first.status, 200);
+  assert.equal(first.data.user.mustChangePassword, true);
+  assert.equal((await login(client(), 'esquecida', r.data.password)).status, 401, 'uso único');
+  for (const [method, path, body] of [['GET', '/api/state'], ['PATCH', '/api/state', { checks: { d1: true } }], ['DELETE', '/api/account', { password: r.data.password }]]) {
+    const blocked = await temp(method, path, body);
+    assert.equal(blocked.status, 403, method + path);
+    assert.equal(blocked.data.mustChangePassword, true);
+  }
+  assert.equal((await temp('PUT', '/api/auth/password', { next: 'curta' })).status, 400);
+  assert.equal((await temp('PUT', '/api/auth/password', { next: r.data.password })).status, 400, 'não pode repetir a temporária');
+  assert.equal((await temp('PUT', '/api/auth/password', { next: 'minha-senha-nova' })).status, 200);
+  assert.equal((await temp('GET', '/api/state')).data.notes.s1_encontro, 'só minha');
+  assert.equal((await login(client(), 'esquecida', 'minha-senha-nova')).data.user.mustChangePassword, false);
+  assert.equal((await temp('PUT', '/api/auth/password', { next: 'outra-senha-qualquer' })).status, 401, 'depois volta a exigir a senha atual');
+});
+
+test('senha temporária vencida é recusada', async () => {
+  await newUser('atrasado');
+  const out = await resetPassword(db, email('atrasado'));
+  await db.query("UPDATE cj.users SET temp_password_expires_at = now() - interval '1 minute' WHERE username = $1", [email('atrasado')]);
+  assert.equal((await login(client(), 'atrasado', out.password)).status, 401);
+  assert.equal(await resetPassword(db, email('ninguem')), null);
 });
