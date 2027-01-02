@@ -41,11 +41,11 @@ a,button,label,.wk{cursor:pointer;touch-action:manipulation;-webkit-tap-highligh
 .bot{display:none}
 main{max-width:1100px;margin:auto;padding:16px clamp(12px,4vw,24px) calc(7rem + env(safe-area-inset-bottom))}
 @media(max-width:900px){.top nav{display:none}.top b{flex:1 1 0}.bot{display:flex;position:fixed;bottom:0;left:0;right:0;z-index:6;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-.bot a{flex:1;min-width:0;min-height:52px;text-align:center;text-decoration:none;white-space:nowrap;color:var(--mut);font:500 min(.75rem,3.6vw) Poppins,sans-serif;padding:8px 0 10px}.bot a.on{color:var(--navy)}.bot a span{display:block;font-size:1.25rem;line-height:1.2}}
+.bot a{flex:1;min-width:0;min-height:52px;text-align:center;text-decoration:none;white-space:nowrap;color:var(--mut);font:500 min(.75rem,3.2vw) Poppins,sans-serif;padding:8px 0 10px}.bot a.on{color:var(--navy)}.bot a span{display:block;font-size:1.25rem;line-height:1.2}}
 </style>
 <header class="top"><div class="in"><button id="back" hidden aria-label="Voltar">‹<span class="word"> Voltar</span></button><b>Conhecendo Jesus<span class="long"> · 52 semanas</span></b><span id="sync" class="sync" aria-live="polite"></span>
 <nav id="tnav"><a href="#hoje">Hoje</a><a href="#semanas">Semanas</a><a href="#nt">Novo Testamento</a><a href="#encontro">Encontro</a><a href="#mais">Mais</a><a href="#busca">Buscar</a></nav><button id="sair" type="button" hidden>Sair</button></div></header>
-<nav class="bot" id="bnav"><a href="#hoje"><span>☀</span>Hoje</a><a href="#semanas"><span>☰</span>Semanas</a><a href="#nt"><span>✚</span>NT</a><a href="#busca"><span>⌕</span>Buscar</a><a href="#mais"><span>⋯</span>Mais</a></nav>
+<nav class="bot" id="bnav"><a href="#hoje"><span>☀</span>Hoje</a><a href="#semanas"><span>☰</span>Semanas</a><a href="#nt"><span>✚</span>NT</a><a href="#encontro"><span>♡</span>Encontro</a><a href="#busca"><span>⌕</span>Buscar</a><a href="#mais"><span>⋯</span>Mais</a></nav>
 
 <style>
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:12px 0}
@@ -104,6 +104,25 @@ button:disabled{opacity:.6}
 .res{border-bottom:1px solid var(--line);padding:10px 0}.res small{font:600 .75rem Poppins,sans-serif;color:var(--gold)}
 mark{background:#f3dc8a;color:#2b2b2b}
 .loading{padding:60px 0;text-align:center;font-family:Poppins,sans-serif;color:var(--mut)}
+.pager a,.ref a,a.ler{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px}
+/* ---- celular ---- */
+@media(max-width:600px){
+.tabs.sect,.tabs.days{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;overflow:visible}
+.tabs.sect button,.tabs.days button{width:100%;padding:8px 2px;font-size:min(.875rem,3.4vw)}
+.grid.menu{grid-template-columns:repeat(auto-fill,minmax(min(140px,100%),1fr));gap:8px}
+.menu .wk{display:flex;align-items:center;min-height:56px;padding:10px 12px}.menu .wk strong{font-size:.875rem;margin:0}
+.hero .row a{flex:1 1 100%}.hero .row a button{width:100%}
+.scr{text-align:left;hyphens:manual}
+.card{padding:14px}
+table.stack,table.stack tbody,table.stack tr,table.stack td{display:block}
+table.stack thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+table.stack tr{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 12px;margin:8px 0}
+table.stack td{border:0;padding:4px 0}
+table.stack td::before{content:attr(data-label);display:block;font:600 .75rem Poppins,sans-serif;color:var(--wine)}
+dialog{padding:12px 14px}dialog .lbl{margin:8px 0 2px}dialog .plan-hint{display:none}dialog .wide{margin-top:8px}dialog .note{margin:8px 0 0;padding:8px 10px;font-size:.95em}
+}
+/* celular deitado: o topo deixa de ficar preso, para sobrar tela */
+@media(max-width:1000px) and (max-height:500px){.top{position:static}}
 </style>
 <dialog id="popup" aria-labelledby="pop-title"></dialog>
 <main id="app"><div class="loading" id="load">Carregando o livro… <span id="prog"></span></div></main>

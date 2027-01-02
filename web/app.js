@@ -256,12 +256,12 @@ function viewSemanas() {
 function weekHead(w, tab) {
   const tabs = [["", "Estudo"], ["dias", "Leituras"], ["encontro", "Encontro"], ["notas", "Anotações"]];
   return `<p class="kicker">Semana ${w.n} · Unidade ${w.unit}: ${esc(C.units[w.unit-1].title)}</p><h1>${esc(w.title)}</h1><p class="sub">${esc(w.subtitle)} · leituras ${fmt(weekStart(w.n))} a ${fmt(weekEnd(w.n))} · encontro ${fmtLong(meetingDate(w.n))}</p>
-  <div class="tabs">${tabs.map(([k, l]) => `<a href="#semana-${w.n}${k ? "-" + k : ""}"><button class="${tab === k ? "on" : ""}">${l}</button></a>`).join("")}</div>
-  <div class="row" style="justify-content:space-between">${w.n > 1 ? `<a href="#semana-${w.n-1}${tab ? "-" + tab : ""}">‹ Semana ${w.n-1}</a>` : "<span></span>"}${w.n < 52 ? `<a href="#semana-${w.n+1}${tab ? "-" + tab : ""}">Semana ${w.n+1} ›</a>` : ""}</div>`;
+  <div class="tabs sect">${tabs.map(([k, l]) => `<a href="#semana-${w.n}${k ? "-" + k : ""}"><button class="${tab === k ? "on" : ""}">${l}</button></a>`).join("")}</div>
+  <div class="row pager" style="justify-content:space-between">${w.n > 1 ? `<a href="#semana-${w.n-1}${tab ? "-" + tab : ""}">‹ Semana ${w.n-1}</a>` : "<span></span>"}${w.n < 52 ? `<a href="#semana-${w.n+1}${tab ? "-" + tab : ""}">Semana ${w.n+1} ›</a>` : ""}</div>`;
 }
 
 function viewEstudo(w) {
-  const t = w.table ? `<h2>${esc(w.table.title)}</h2><div class="scroll"><table class="stack"><thead><tr>${w.table.header.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${w.table.rows.map(r => `<tr>${r.map(c => `<td>${rich(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : "";
+  const t = w.table ? `<h2>${esc(w.table.title)}</h2><div class="scroll"><table class="stack"><thead><tr>${w.table.header.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${w.table.rows.map(r => `<tr>${r.map((c, i) => `<td data-label="${esc(w.table.header[i])}">${rich(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : "";
   const conn = w.connections.map(c => `<div class="card"><p><b>${link(c.ot, c.otUrl)}</b> → <b>${link(c.nt, c.ntUrl)}</b></p><p>${rich(c.note)}</p>
     ${[...c.otText, ...c.ntText].map(x => `<p class="scr" style="column-width:auto;font-size:.95em"><b>${esc(x.ref)}</b> ${verses(x.v)}${x.cut ? "[…]" : ""}</p>`).join("")}</div>`).join("");
   return weekHead(w, "") +
@@ -304,13 +304,13 @@ function ntBlock(w, d) {
 
 function viewDias(w, only) {
   const list = only ? [w.days[only - 1]] : w.days;
-  return weekHead(w, "dias") + `<div class="tabs">${w.days.map(d => `<a href="#semana-${w.n}-dia-${d.index}"><button class="${only === d.index ? "on" : ""}">${fmt(dateOfDay(d.dayOfYear))}</button></a>`).join("")}<a href="#semana-${w.n}-dias"><button class="${!only ? "on" : ""}">Todos</button></a></div>` + list.map(d => viewDia(w, d)).join("");
+  return weekHead(w, "dias") + `<div class="tabs days">${w.days.map(d => `<a href="#semana-${w.n}-dia-${d.index}"><button class="${only === d.index ? "on" : ""}">${fmt(dateOfDay(d.dayOfYear))}</button></a>`).join("")}<a href="#semana-${w.n}-dias"><button class="${!only ? "on" : ""}">Todos</button></a></div>` + list.map(d => viewDia(w, d)).join("");
 }
 
 function viewEncontro(w) {
   return weekHead(w, "encontro") +
   box("g", "Louvor no encontro", `<p><b>Antes de começar</b> (logo depois da conversa de chegada): ${song(w.music.open)}</p><p><b>Para encerrar</b> (depois da oração): ${song(w.music.close)}</p>`) +
-  `<h2>Roteiro (cerca de 1h20)</h2><div class="scroll"><table class="stack"><thead><tr><th>Tempo</th><th>Momento</th><th>Como fazer</th></tr></thead><tbody>${C.front.meetingScript.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` +
+  `<h2>Roteiro (cerca de 1h20)</h2><div class="scroll"><table class="stack"><thead><tr><th>Tempo</th><th>Momento</th><th>Como fazer</th></tr></thead><tbody>${C.front.meetingScript.map(r => `<tr>${r.map((c, i) => `<td data-label="${["Tempo", "Momento", "Como fazer"][i]}">${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` +
   box("o", "O que Jesus faria?", `<p><b>Situação:</b> ${rich(w.jesus.situation)}</p><p>${rich(w.jesus.response)}</p>`) +
   box("n", "Doutrina em uma frase", `<p><b>${rich(w.doctrine)}</b></p>`) +
   box("n", `Breve Catecismo · pergunta ${w.catechism.n}`, `<p><b>${esc(w.catechism.q)}</b></p><p><i>${esc(w.catechism.a)}</i></p>`) +
@@ -334,7 +334,7 @@ function viewNT() {
   const i = dayIndex();
   return `<h1>Novo Testamento em 364 dias</h1><p class="sub">${ntDone()} de 364 leituras concluídas. Os Evangelhos vêm primeiro; o texto completo de cada dia está na leitura da semana.</p>` +
     Array.from({length: 52}, (_, k) => `<div class="card"><p class="kicker">Semana ${k+1} · ${esc(C.weeks[k].title)}</p>` +
-      C.ntPlan.slice(k*7, k*7+7).map(p => `<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line)">${chk("nt" + p.day, `${fmt(dateOfDay(p.day))} · ${p.ref}${p.day === i ? "  (hoje)" : ""}`)}<a href="#semana-${k+1}-dia-${(p.day-1)%7+1}">ler</a></div>`).join("") + `</div>`).join("");
+      C.ntPlan.slice(k*7, k*7+7).map(p => `<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line)">${chk("nt" + p.day, `${fmt(dateOfDay(p.day))} · ${p.ref}${p.day === i ? "  (hoje)" : ""}`)}<a class="ler" href="#semana-${k+1}-dia-${(p.day-1)%7+1}">ler</a></div>`).join("") + `</div>`).join("");
 }
 
 // Descreve uma etapa (rota) para o cartão "Continuar de onde parei".
@@ -361,7 +361,7 @@ const APX = {
   "milagres": ["Os milagres de Jesus", a => a.miracles.map(x => `<p><b>${esc(x.type)}:</b> ${esc(x.title)} · ${esc(x.refs)}</p>`).join("")],
   "playlist": ["Playlist do ano", () => C.weeks.map(w => `<div class="card"><p class="kicker">Semana ${w.n} · ${esc(w.title)}</p>${song(w.music.open, "Abrir")}${song(w.music.close, "Encerrar")}${w.music.week.map(s => song(s)).join("")}</div>`).join("")],
   "catecismo": ["Breve Catecismo (52 perguntas)", a => a.catechismAll.map(x => `<p><a href="#semana-${x.week}">Sem. ${x.week}</a> · <b>${x.n}. ${esc(x.q)}</b> <i>${esc(x.a)}</i></p>`).join("") + `<h2>Quem deve ser batizado?</h2><p><b>Westminster:</b> ${esc(a.baptismQuestion.westminster)}</p><p><b>Batista:</b> ${esc(a.baptismQuestion.baptist)}</p>`],
-  "confissoes": ["Raízes reformadas", a => `<div class="scroll"><table class="stack"><thead><tr><th>Sola</th><th>Significado</th><th>Em uma frase</th><th>Texto</th></tr></thead><tbody>${a.solas.map(s => `<tr><td>${esc(s.sola)}</td><td>${esc(s.meaning)}</td><td>${esc(s.summary)}</td><td>${esc(s.ref)}</td></tr>`).join("")}</tbody></table></div><h2>Temas nas confissões</h2><div class="scroll"><table class="stack"><thead><tr><th>Tema</th><th>Semanas</th><th>Westminster</th><th>1689</th></tr></thead><tbody>${a.confessions.map(c => `<tr><td>${esc(c.theme)}</td><td>${esc(c.weeks)}</td><td>${esc(c.wcf)}</td><td>${esc(c.lbcf)}</td></tr>`).join("")}</tbody></table></div>`],
+  "confissoes": ["Raízes reformadas", a => `<div class="scroll"><table class="stack"><thead><tr><th>Sola</th><th>Significado</th><th>Em uma frase</th><th>Texto</th></tr></thead><tbody>${a.solas.map(s => `<tr><td data-label="Sola">${esc(s.sola)}</td><td data-label="Significado">${esc(s.meaning)}</td><td data-label="Em uma frase">${esc(s.summary)}</td><td data-label="Texto">${esc(s.ref)}</td></tr>`).join("")}</tbody></table></div><h2>Temas nas confissões</h2><div class="scroll"><table class="stack"><thead><tr><th>Tema</th><th>Semanas</th><th>Westminster</th><th>1689</th></tr></thead><tbody>${a.confessions.map(c => `<tr><td data-label="Tema">${esc(c.theme)}</td><td data-label="Semanas">${esc(c.weeks)}</td><td data-label="Westminster">${esc(c.wcf)}</td><td data-label="1689">${esc(c.lbcf)}</td></tr>`).join("")}</tbody></table></div>`],
   "livros": ["Livros e recursos", a => a.books.map(b => `<p><b>${esc(b.title)}</b> — ${esc(b.author)}. ${esc(b.why)}</p>`).join("") + `<p><i>${esc(a.booksNote)}</i></p>` + a.resources.map(r => `<p><b>${esc(r.title)}:</b> ${esc(r.why)}</p>`).join("")],
   "mapas": ["Mapas e diagramas", () => Object.keys(C.figures).map(figure).join("")],
   "como-usar": ["Como usar", () => `<h2>Carta pastoral</h2>${C.front.letter.map(p => `<p>${rich(p)}</p>`).join("")}<h2>O caminho de Jesus</h2><p>${esc(C.front.method)}</p><h2>Combinados do casal</h2><ol>${C.front.agreements.map(a => `<li>${esc(a)}</li>`).join("")}</ol>`],
@@ -377,7 +377,7 @@ function viewMais() {
   const card = (href, title, sub) => `<a class="wk" href="#${href}"><strong>${esc(title)}</strong>${sub ? `<span class="hint">${esc(sub)}</span>` : ""}</a>`;
   return `<h1>Mais</h1>
   <h2>Minha conta</h2><div class="grid">${card("plano", "Meu plano de estudos", `Semana 1 em ${fmtLong(startDate())} · encontro: ${DIAS[startDate().getDay()]}`)}${card("ajustes", "Minha conta e ajustes", `${showLogin(USER.username)} · nome, letra, senha, backup`)}</div>
-  ${MAIS.map(([title, keys]) => `<h2>${title}</h2><div class="grid">${keys.map(k => card("apx-" + k, APX[k][0])).join("")}</div>`).join("")}
+  ${MAIS.map(([title, keys]) => `<h2>${title}</h2><div class="grid menu">${keys.map(k => card("apx-" + k, APX[k][0])).join("")}</div>`).join("")}
   <p style="font-size:.85em;color:var(--mut);margin-top:24px">${esc(C.meta.bible)}. ${esc(C.meta.tradition)}. Louvores e vídeos abrem no YouTube.</p>`;
 }
 
@@ -389,7 +389,7 @@ function planFields() {
   <label class="lbl" for="pl-day">Dia do encontro</label><select id="pl-day">${opts(DIAS.map((d, n) => [n, d]), start.getDay())}</select>
   <label class="lbl" for="pl-start">Começar a semana 1 em</label><input type="date" id="pl-start" min="2020-01-01" max="2099-12-31" value="${isoLocal(start)}">
   <p class="note" id="pl-preview" role="status">${planText(start)}</p>
-  <p class="hint">Cada semana de leitura começa no dia do encontro e vai até a véspera do próximo. Natal e Páscoa podem cair fora da época.</p>
+  <p class="hint plan-hint">Cada semana de leitura começa no dia do encontro e vai até a véspera do próximo. Natal e Páscoa podem cair fora da época.</p>
   <button class="pri wide" id="pl-save">Salvar meu plano</button>
   <button class="wide" id="pl-book">Seguir o calendário do livro (começa em ${fmtLong(C.meta.start)})</button>`;
 }
@@ -518,14 +518,14 @@ function render() {
   else if (h === "ajustes") html = viewAjustes();
   else if (h === "plano") html = viewPlano();
   else if (h === "busca") html = viewBusca();
-  else if ((m = h.match(/^apx-([a-z-]+)$/)) && APX[m[1]]) html = `<p><a href="#mais">‹ Mais</a></p><h1>${esc(APX[m[1]][0])}</h1>` + APX[m[1]][1](C.appendix);
+  else if ((m = h.match(/^apx-([a-z-]+)$/)) && APX[m[1]]) html = `<a class="chip" href="#mais">‹ Mais</a><h1>${esc(APX[m[1]][0])}</h1>` + APX[m[1]][1](C.appendix);
   else if ((m = h.match(/^semana-(\d+)(?:-(dias|encontro|notas|dia-(\d)))?$/)) && C.weeks[m[1] - 1]) {
     const w = C.weeks[m[1] - 1];
     html = !m[2] ? viewEstudo(w) : m[2] === "dias" ? viewDias(w) : m[2] === "encontro" ? viewEncontro(w) : m[2] === "notas" ? viewNotas(w) : viewDias(w, +m[3]);
   } else html = viewHoje();
   $("#app").innerHTML = html; window.scrollTo(0, 0);
   $("#back").hidden = !STACK.length;
-  const base = "#" + h.split("-")[0];
+  const base = h.endsWith("-encontro") ? "#encontro" : "#" + h.split("-")[0];
   document.querySelectorAll("#tnav a, #bnav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === base || ((base === "#plano" || base === "#ajustes") && a.getAttribute("href") === "#mais") || (base === "#semana" && a.getAttribute("href") === "#semanas") || (base === "#apx" && a.getAttribute("href") === "#mais")));
 }
 

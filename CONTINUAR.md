@@ -188,6 +188,7 @@ Siga as fases 0 a 5 do `SPEC.md` (Expo), consumindo **esta** API (`/api/auth/*`,
 14. **Sair** sempre no canto superior direito (o primeiro toque pede confirmação).
 15. **"Mais" organizado por assunto** (Minha conta, Para estudar, A vida de Jesus, Para ouvir e ler); em "Minha conta e ajustes", senha, backup e apagar conta ficam recolhidos.
 16. **Plano de estudos de cada pessoa** ("Monte o seu plano": janela opcional ao entrar enquanto não houver plano, lembrete em Hoje e item em Mais): data de início, dia do encontro, quanto ler por dia e com quem estuda. As datas saem do início escolhido, não mais das datas fixas do `content.json`. Um plano compartilhado pelo casal foi deixado para depois.
+17. **Telas ajustadas ao celular** (até 600 px): abas e dias em quatro colunas, "Mais" em duas, tabelas como cartões (cada célula precisa de `data-label`), "Encontro" no menu de baixo.
 
 ### 9.2 Estrutura fixa de cada semana (está no content.json; não remova seções)
 - **Abertura:** versículo para memorizar, "A semana em um olhar", Louvor, Vídeos, **Para quem está começando** e Para começar.
