@@ -39,7 +39,7 @@ Pronto e testado:
   - 25 testes da API em `tests/api.test.js`, rodando no PGlite e, no CI, também num Postgres 17;
   - E2E manual com Playwright no celular (390 px, toque) e no desktop, cobrindo cadastro, importação, anotação, marcação, outro aparelho, modo sem conexão, sair e entrar de novo, e isolamento entre usuários. Esse E2E **ainda não está no repositório** (é a tarefa A1).
 
-Ainda não existe: recuperação de senha, pareamento da dupla, data de início por usuário, PWA, notificações, app nativo e hospedagem em produção.
+Ainda não existe: pareamento da dupla, data de início por usuário, PWA, notificações, app nativo e hospedagem em produção.
 
 ## 3. Como rodar
 
@@ -89,7 +89,9 @@ Adicione `npm run e2e` e um job no CI."
 
 **Aceite:** `npm run e2e` passa localmente e no CI.
 
-### A2: Recuperação de senha
+### A2: Recuperação de senha — FEITA
+Senha temporária gerada em **Mais › Administração** (veja o README, "Recuperação de senha"). O texto abaixo é o pedido original.
+
 **Prompt:** "Implemente recuperação de senha sem depender de e-mail no primeiro momento:
 1. Papel de administrador: coluna `is_admin` numa nova migração, e o primeiro administrador definido via `npm run create-admin -- <email-ou-telefone>` (script CLI).
 2. Rota `POST /api/admin/reset-password {username}`, só para admin. Ela gera uma senha temporária de 10 caracteres, marca `must_change_password = 1` e invalida as sessões do usuário.

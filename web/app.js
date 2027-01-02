@@ -24,7 +24,7 @@ let PEND = emptyPend(), flushTimer = null, flushing = false, lastNote = null;
 async function api(method, url, body) {
   const r = await fetch("/api" + url, {method, credentials: "same-origin", headers: body ? {"Content-Type": "application/json"} : {}, body: body ? JSON.stringify(body) : undefined});
   let data = {}; try { data = await r.json(); } catch (e) {}
-  if (!r.ok) { const err = new Error(data.error || "Erro " + r.status); err.status = r.status; throw err; }
+  if (!r.ok) { const err = new Error(data.error || "Erro " + r.status); err.status = r.status; err.mustChange = !!data.mustChangePassword; throw err; }
   return data;
 }
 
@@ -51,8 +51,9 @@ async function flush() {
     await api("PATCH", "/state", send);
     OFFLINE = false; ls.set(pendKey(), PEND); setStatus(pendEmpty(PEND) ? "ok" : "saving");
   } catch (e) {
-    if (e.status && e.status >= 400 && e.status < 500 && e.status !== 401 && e.status !== 429) { setStatus("error", e.message); }
-    else { PEND = mergePend(body, PEND); ls.set(pendKey(), PEND); OFFLINE = !e.status; setStatus(e.status === 401 ? "error" : "offline", e.status === 401 ? "Entre novamente para salvar" : ""); if (e.status === 401) { showAuth("Sua sessão terminou. Entre novamente: suas alterações deste aparelho serão enviadas."); } }
+    if (e.mustChange) { PEND = mergePend(body, PEND); ls.set(pendKey(), PEND); showNewPassword(USER); }
+    else if (e.status && e.status >= 400 && e.status < 500 && e.status !== 401 && e.status !== 429) { setStatus("error", e.message); }
+    else { if (e.status === 401) commitTyping(); PEND = mergePend(body, PEND); ls.set(pendKey(), PEND); OFFLINE = !e.status; setStatus(e.status === 401 ? "error" : "offline", e.status === 401 ? "Entre novamente para salvar" : ""); if (e.status === 401) { USER = null; showAuth("Sua sessão terminou. Entre novamente: suas alterações deste aparelho serão enviadas."); } }
   } finally {
     flushing = false;
     if (!pendEmpty(PEND) && USER) { clearTimeout(flushTimer); flushTimer = setTimeout(flush, OFFLINE ? 20000 : 700); }
@@ -64,7 +65,8 @@ addEventListener("pagehide", () => { if (USER && !pendEmpty(PEND)) ls.set(pendKe
 const applyFs = () => document.documentElement.style.setProperty("--fs", S.settings.fs || 1);
 
 async function startSession(user) {
-  USER = user;
+  if (user.mustChangePassword) return showNewPassword(user);
+  USER = user; AUTH_MODE = "login";
   ls.set("cj52:lastUser", user);
   const pend = ls.get(pendKey()); PEND = pend ? mergePend(emptyPend(), pend) : emptyPend();
   try {
@@ -73,6 +75,7 @@ async function startSession(user) {
     OFFLINE = false;
   } catch (e) {
     if (e.status === 401) { USER = null; return showAuth(); }
+    if (e.mustChange) return showNewPassword(user);
     S = ls.get(cacheKey()) || blank(); OFFLINE = true;
   }
   // reaplica alterações que ainda não tinham chegado ao servidor
@@ -117,8 +120,47 @@ function showAuth(msg) {
       <p class="err" id="autherr" role="alert"></p>
       <button type="submit" class="pri wide" id="a-go">${reg ? "Criar conta e começar" : "Entrar"}</button>
     </form>
-    <p class="hint">Esqueceu a senha? Por enquanto, peça ao responsável pelo app na sua igreja para redefinir.</p></div>`;
+    <p class="hint">Esqueceu a senha? Peça uma senha temporária a quem administra o app. Entre com ela e crie a sua senha nova.</p></div>`;
   $("#back").hidden = true;
+}
+// Depois de entrar com a senha temporária: só segue quem criar a própria senha.
+let FIRST_USER = null;
+function showNewPassword(user) {
+  FIRST_USER = user; USER = null; clearTimeout(flushTimer);
+  document.body.classList.add("auth"); resetSair(); closePopup(); $("#sair").hidden = true; $("#back").hidden = true;
+  $("#app").innerHTML = `<div class="authwrap">
+    <p class="kicker">Quase lá</p><h1>Crie sua senha nova</h1>
+    <p class="sub">Você entrou com uma senha temporária. Escolha agora uma senha só sua.</p>
+    <form id="newpassform" class="card" novalidate>
+      <input type="text" autocomplete="username" value="${esc(user.username)}" hidden>
+      <label class="lbl" for="n-pass">Senha nova</label><input type="password" id="n-pass" autocomplete="new-password" required>
+      <p class="hint">Pelo menos 8 caracteres.</p>
+      <label class="lbl" for="n-pass2">Repita a senha nova</label><input type="password" id="n-pass2" autocomplete="new-password" required>
+      <label class="check"><input type="checkbox" id="a-show"> Mostrar senha</label>
+      <p class="err" id="autherr" role="alert"></p>
+      <button type="submit" class="pri wide" id="a-go">Salvar e continuar</button>
+    </form>
+    <p><button type="button" id="np-cancel">Sair</button></p></div>`;
+  window.scrollTo(0, 0);
+}
+async function submitNewPassword() {
+  const err = $("#autherr"), btn = $("#a-go"), next = $("#n-pass").value;
+  err.textContent = "";
+  if (next.length < 8) return void (err.textContent = "A senha precisa ter pelo menos 8 caracteres.");
+  if (next !== $("#n-pass2").value) return void (err.textContent = "As duas senhas não são iguais.");
+  btn.disabled = true; btn.textContent = "Aguarde…";
+  try {
+    await api("PUT", "/auth/password", {next});
+    await startSession({...FIRST_USER, mustChangePassword: false});
+  } catch (e) {
+    if (e.status === 401) return showAuth("Sua sessão terminou. Peça outra senha temporária.");
+    err.textContent = e.status ? e.message : "Sem conexão. Tente de novo.";
+    btn.disabled = false; btn.textContent = "Salvar e continuar";
+  }
+}
+async function cancelNewPassword() {
+  try { await api("POST", "/auth/logout", {}); } catch (e) {}
+  showAuth("Você saiu. A senha temporária já foi usada: peça outra para entrar.");
 }
 // Mostra o telefone do jeito que a pessoa escreve; e-mail fica como está.
 const showLogin = u => u.replace(/^\+55(\d{2})(\d{4,5})(\d{4})$/, "($1) $2-$3");
@@ -376,7 +418,7 @@ const MAIS = [
 function viewMais() {
   const card = (href, title, sub) => `<a class="wk" href="#${href}"><strong>${esc(title)}</strong>${sub ? `<span class="hint">${esc(sub)}</span>` : ""}</a>`;
   return `<h1>Mais</h1>
-  <h2>Minha conta</h2><div class="grid">${card("plano", "Meu plano de estudos", `Semana 1 em ${fmtLong(startDate())} · encontro: ${DIAS[startDate().getDay()]}`)}${card("ajustes", "Minha conta e ajustes", `${showLogin(USER.username)} · nome, letra, senha, backup`)}</div>
+  <h2>Minha conta</h2><div class="grid">${card("plano", "Meu plano de estudos", `Semana 1 em ${fmtLong(startDate())} · encontro: ${DIAS[startDate().getDay()]}`)}${card("ajustes", "Minha conta e ajustes", `${showLogin(USER.username)} · nome, letra, senha, backup`)}${USER.isAdmin ? card("admin", "Administração", "Ajudar quem esqueceu a senha") : ""}</div>
   ${MAIS.map(([title, keys]) => `<h2>${title}</h2><div class="grid menu">${keys.map(k => card("apx-" + k, APX[k][0])).join("")}</div>`).join("")}
   <p style="font-size:.85em;color:var(--mut);margin-top:24px">${esc(C.meta.bible)}. ${esc(C.meta.tradition)}. Louvores e vídeos abrem no YouTube.</p>`;
 }
@@ -458,6 +500,38 @@ function viewAjustes() {
   <p class="hint">Para sair da conta, use o botão <b>Sair</b> no alto da tela, à direita.</p></div>`;
 }
 
+function viewAdmin() {
+  return `<div class="narrow"><a class="chip" href="#mais">‹ Mais</a><h1>Administração</h1>
+  <div class="card"><h2 style="margin-top:0">Redefinir senha</h2>
+  <p>Para quem esqueceu a senha. Faça isso só quando tiver certeza de que é a própria pessoa que está pedindo.</p>
+  <form id="adminform" novalidate><label class="lbl" for="adm-user">E-mail ou telefone da pessoa</label>
+  <input type="text" id="adm-user" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="254" required>
+  <button type="submit" class="pri wide">Procurar conta</button></form>
+  <div id="adm-out" aria-live="polite"></div></div></div>`;
+}
+const admError = e => { const out = $("#adm-out"); if (out) out.innerHTML = `<p class="err" role="alert">${esc(e.status ? e.message : "Sem conexão. Tente de novo.")}</p>`; };
+async function findAccount() {
+  const username = $("#adm-user").value.trim(); if (!username) return admError({status: 400, message: "Digite o e-mail ou o telefone."});
+  try {
+    const u = await api("POST", "/admin/find-user", {username});
+    const out = $("#adm-out"); if (!out) return;
+    out.innerHTML = `<p class="note">Conta de <b>${esc(u.name || "(sem nome)")}</b><br>${esc(showLogin(u.username))}</p>
+      <button type="button" class="pri wide" id="adm-reset" data-user="${esc(u.username)}">Gerar senha temporária</button>
+      <p class="hint">A senha atual dessa pessoa deixa de valer e os aparelhos dela são desconectados.</p>`;
+  } catch (e) { admError(e); }
+}
+async function resetAccount(btn) {
+  btn.disabled = true;
+  try {
+    const r = await api("POST", "/admin/reset-password", {username: btn.dataset.user});
+    const out = $("#adm-out"); if (!out) return;
+    out.innerHTML = `<p class="note">Senha temporária de <b>${esc(r.name || showLogin(r.username))}</b>:</p>
+      <p class="temp" id="adm-temp">${esc(r.password)}</p>
+      <button type="button" class="wide" id="adm-copy">Copiar senha</button>
+      <p class="hint">Envie só para a própria pessoa. Vale por ${r.hours} horas e funciona uma única vez. Ela não aparece de novo.</p>`;
+  } catch (e) { admError(e); }
+}
+
 let IDX = null;
 function buildIndex() {
   IDX = [];
@@ -518,6 +592,7 @@ function render() {
   else if (h === "ajustes") html = viewAjustes();
   else if (h === "plano") html = viewPlano();
   else if (h === "busca") html = viewBusca();
+  else if (h === "admin") html = USER.isAdmin ? viewAdmin() : viewMais();
   else if ((m = h.match(/^apx-([a-z-]+)$/)) && APX[m[1]]) html = `<a class="chip" href="#mais">‹ Mais</a><h1>${esc(APX[m[1]][0])}</h1>` + APX[m[1]][1](C.appendix);
   else if ((m = h.match(/^semana-(\d+)(?:-(dias|encontro|notas|dia-(\d)))?$/)) && C.weeks[m[1] - 1]) {
     const w = C.weeks[m[1] - 1];
@@ -526,7 +601,7 @@ function render() {
   $("#app").innerHTML = html; window.scrollTo(0, 0);
   $("#back").hidden = !STACK.length;
   const base = h.endsWith("-encontro") ? "#encontro" : "#" + h.split("-")[0];
-  document.querySelectorAll("#tnav a, #bnav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === base || ((base === "#plano" || base === "#ajustes") && a.getAttribute("href") === "#mais") || (base === "#semana" && a.getAttribute("href") === "#semanas") || (base === "#apx" && a.getAttribute("href") === "#mais")));
+  document.querySelectorAll("#tnav a, #bnav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === base || ((base === "#plano" || base === "#ajustes" || base === "#admin") && a.getAttribute("href") === "#mais") || (base === "#semana" && a.getAttribute("href") === "#semanas") || (base === "#apx" && a.getAttribute("href") === "#mais")));
 }
 
 // ---------------------------------------------------------------- events
@@ -542,6 +617,7 @@ document.addEventListener("input", e => {
     later(k, 400, () => queue({notes: {[k]: S.notes[k]}}));
   }
   if (t.id === "q") runSearch(t.value);
+  if (t.id === "adm-user") $("#adm-out").innerHTML = "";
   if (t.id === "pl-start") planPreview();
   if (t.id === "pname") { S.profile.name = t.value; later("pname", 600, () => { if (S.profile.name.trim()) queue({profile: {name: S.profile.name.trim()}}); }); }
 });
@@ -551,9 +627,10 @@ document.addEventListener("change", e => {
   if (t.id === "pl-day" || t.id === "pl-start") planPreview();
   if (t.id === "prole") { S.profile.role = t.value; queue({profile: {role: t.value}}); }
   if (t.id === "bkfile" && t.files[0]) t.files[0].text().then(x => { $("#bkin").value = x; });
-  if (t.id === "a-show") document.querySelectorAll("#authform input[type=password], #authform input[data-pw]").forEach(i => { i.dataset.pw = 1; i.type = t.checked ? "text" : "password"; });
+  if (t.id === "a-show") t.closest("form").querySelectorAll("input[type=password], input[data-pw]").forEach(i => { i.dataset.pw = 1; i.type = t.checked ? "text" : "password"; });
 });
-document.addEventListener("submit", e => { if (e.target.id === "authform") { e.preventDefault(); submitAuth(); } });
+const FORMS = {authform: submitAuth, newpassform: submitNewPassword, adminform: findAccount};
+document.addEventListener("submit", e => { if (FORMS[e.target.id]) { e.preventDefault(); FORMS[e.target.id](); } });
 
 async function importData(d, msgEl) {
   const r = await api("POST", "/state/import", {checks: d.checks || {}, notes: d.notes || {}});
@@ -594,6 +671,9 @@ function act(e) {
   if (b.id === "pl-save") { const s = planStart(); if (s) savePlan(isoLocal(s)); else planPreview(); return true; }
   if (b.id === "pl-book") { savePlan(C.meta.start); return true; }
   if (b.id === "pw-go") { changePassword(); return true; }
+  if (b.id === "np-cancel") { cancelNewPassword(); return true; }
+  if (b.id === "adm-reset") { resetAccount(b); return true; }
+  if (b.id === "adm-copy") { navigator.clipboard.writeText($("#adm-temp").textContent).then(() => { b.textContent = "Senha copiada"; }, () => { b.textContent = "Selecione a senha e copie"; }); return true; }
   if (b.id === "del-go") { deleteAccount(); return true; }
   if (b.id === "imp-yes") { const o = oldLocalData(); if (o) importData(o.d).then(() => { ls.set("cj52:v1:handled", true); render(); }, err => alertBox(err)); return true; }
   if (b.id === "imp-no") { ls.set("cj52:v1:handled", true); render(); return true; }

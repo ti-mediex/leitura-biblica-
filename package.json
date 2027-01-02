@@ -6,7 +6,9 @@
   "scripts": {
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
-    "test": "node --test"
+    "test": "node --test",
+    "create-admin": "node scripts/admin.js admin",
+    "reset-password": "node scripts/admin.js reset"
   },
   "repository": {
     "type": "git",

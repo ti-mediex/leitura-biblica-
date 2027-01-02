@@ -110,13 +110,30 @@ Todas as rotas ficam em `/api` e usam JSON. A sessão é guardada num cookie `cj
 | POST | `/auth/login` | `{username, password}`. Após 8 erros em 15 min, bloqueia temporariamente (429). |
 | POST | `/auth/logout` | Encerra a sessão. |
 | GET | `/me` | Usuário conectado. |
-| PUT | `/auth/password` | `{current, next}`. Troca a senha e desconecta os outros aparelhos. |
+| PUT | `/auth/password` | `{current, next}`. Troca a senha e desconecta os outros aparelhos. Depois de entrar com senha temporária, basta `{next}`. |
+| POST | `/admin/find-user` | Só administrador. `{username}`. Devolve `{username, name}`. |
+| POST | `/admin/reset-password` | Só administrador. `{username}`. Gera a senha temporária e desconecta a pessoa. |
 | DELETE | `/account` | `{password}`. Apaga a conta e todos os dados. |
 | GET | `/state` | `{checks, notes, profile, settings}`. |
 | PATCH | `/state` | Grava só o que mudou: `{checks?: {d12: true}, notes?: {"s2_notas_0": "texto"}, profile?, settings?: {fs, lastRoute, lastAt, start, reading}}`. `start` (AAAA-MM-DD) é o início do plano da pessoa; `reading` é `completo`, `estudo` ou `encontro`. Uma anotação vazia é apagada. |
 | POST | `/state/import` | Importa um backup ou os dados salvos no aparelho sem apagar o que já está na conta. |
 
-**Usuário:** e-mail (guardado em minúsculas) ou telefone. O telefone do Brasil vai com DDD e é guardado como `+5511987654321`, então `(11) 98765-4321` e `11987654321` são a mesma conta. De outros países, comece com `+`. O app **não confirma** que o e-mail ou o telefone é da pessoa (não envia código), e ainda não há recuperação de senha.
+**Usuário:** e-mail (guardado em minúsculas) ou telefone. O telefone do Brasil vai com DDD e é guardado como `+5511987654321`, então `(11) 98765-4321` e `11987654321` são a mesma conta. De outros países, comece com `+`. O app **não confirma** que o e-mail ou o telefone é da pessoa (não envia código).
+
+## Recuperação de senha
+Não usa e-mail nem SMS. Quem administra o app abre **Mais › Administração**, procura a conta pelo e-mail ou telefone e gera uma **senha temporária**. Ela vale por 24 horas, abre uma única sessão e obriga a pessoa a criar uma senha nova antes de ver qualquer dado.
+
+Como o app não confirma quem é o dono do e-mail ou telefone, só redefina quando tiver certeza de quem está pedindo. Quem administra consegue, ao redefinir, entrar na conta e ver as anotações; a pessoa percebe porque a senha antiga deixa de funcionar.
+
+Pela linha de comando (com `DATABASE_URL` definida; sem ela, vale o banco local, com o servidor parado):
+
+```bash
+npm run create-admin -- email@exemplo.com     # dá o papel de administrador a uma conta que já existe
+```
+
+```bash
+npm run reset-password -- "(11) 98765-4321"   # senha temporária, por exemplo se o administrador esquecer a dele
+```
 
 Chaves usadas:
 - **Leituras e encontros:** `d1`…`d364` (leitura do tema), `nt1`…`nt364` (Novo Testamento) e `enc1`…`enc52` (encontro realizado).

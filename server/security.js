@@ -21,6 +21,10 @@ function verifyPassword(password, stored) {
 // Hash usado quando o usuário não existe, para o tempo de resposta não revelar quem tem conta.
 const DUMMY_HASH = hashPassword('nao-existe-' + crypto.randomBytes(8).toString('hex'));
 
+// Senha temporária: só letras minúsculas e números que não se confundem (sem i, l, o, 0 e 1).
+const TEMP_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
+const tempPassword = () => Array.from({ length: 10 }, () => TEMP_ALPHABET[crypto.randomInt(TEMP_ALPHABET.length)]).join('');
+
 const newToken = () => crypto.randomBytes(32).toString('base64url');
 const tokenHash = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
 
@@ -88,7 +92,7 @@ class RateLimiter {
   sweep(now = Date.now()) { for (const [k, e] of this.hits) if (now - e.start > this.windowMs) this.hits.delete(k); }
 }
 
-module.exports = {
+module.exports = { tempPassword,
   hashPassword, verifyPassword, DUMMY_HASH, newToken, tokenHash,
   NOTE_KEY_RE, ROUTE_RE, ROLES, FONT_SCALES, READING_MODES, LIMITS,
   validCheckKey, validDay, normalizeLogin, cleanText, RateLimiter,
